@@ -87,6 +87,11 @@ class Executor:
             feedback += (f"\n\n# results of your turn {turn + 1}\nYour actions were: " + json.dumps([{"tool": r["tool"], "args": {k: v for k, v in r["args"].items() if not k.startswith("_")}, "outcome": r["outcome"], "why": r["why"], "result": r["result"]} for r in results], ensure_ascii=False)
                          + "\nActions that succeeded are finished: do not repeat them."
                          + "".join(f"\nNOT DONE: {r['tool']}, because {r['why'] or r['result'].get('error')}. Send it again corrected if it is still right, or choose something else." for r in results if bad(r) and r["rule"] != "one-voice"))
+        need = a.get("finish_with", {}).get(event["kind"])
+        if need and not set(done) & set(need) and event["kind"] != "heartbeat":
+            who = event["payload"].get("from_person") or event["payload"].get("person") or event["payload"].get("lead_id") or ""
+            r = self.rt.tools.call("teamchat_post", channel=self.rt.business.owner["reach"]["channel"], text=f"Needs a person: {agent_id} could not finish {event['kind']} for {who}. Last try: {out.get('reason', '')[:500]}", idempotency_key=f"stuck-{event['id']}-{agent_id}")
+            self.rt.trace(event, agent_id, a["version"], None, None, {}, "not finished after the last allowed turn; the owner is told", [{"tool": "teamchat_post", "outcome": "act_tell", "rule": "finish_with", "result": r}])
         return "turns"
 
     def perform(self, a, x, event, pos, approved=False, note=""):

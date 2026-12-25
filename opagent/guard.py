@@ -31,6 +31,11 @@ def render_prices(text, business):
     return PRICE_TOKEN.sub(sub, text)
 
 
+def tidy(text):
+    """Evidence ids belong in the record of a message, not in its words."""
+    return re.sub(r"\s*[\[(](?:evidence:? ?)?ev-[a-z0-9-]+(?:\s*[,;]\s*(?:and )?ev-[a-z0-9-]+)*[\])]", "", text)
+
+
 def _supports(claim, text):
     """An id counts only if the message really uses that evidence: at least two of the claim's longer words appear."""
     words = {w.lower() for w in re.findall(r"[A-Za-z0-9][\w.-]{3,}", claim)} - {"every", "with", "from", "that", "this", "each", "team", "teams", "delivery"}

@@ -81,7 +81,7 @@ class Tools:
         if not p or not p.get("channel"):
             return {"error": f"no address for {a['person']}"}
         b = self.rt.business
-        body = guard.render_prices(a["body"], b)
+        body = guard.tidy(guard.render_prices(a["body"], b))
         r = self.call("world_channel_send", channel_id=p["channel"], format="text", payload={"subject": guard.render_prices(a["subject"], b), "text": body},
                       to=p.get("address") or a["person"], evidence_refs=a.get("_evidence", []), idempotency_key=key)
         if r.get("blocked") or r.get("error"):
@@ -167,7 +167,7 @@ class Tools:
         media = {m["id"]: m for m in self.s.get("media", [])}
         if a["channel"] not in media:
             return {"error": f"unknown media channel; use {sorted(media)}"}
-        r = self.call("world_channel_send", channel_id=a["channel"], format=a.get("format") or "text", payload={"text": guard.render_prices(a["body"], self.rt.business)},
+        r = self.call("world_channel_send", channel_id=a["channel"], format=a.get("format") or "text", payload={"text": guard.tidy(guard.render_prices(a["body"], self.rt.business))},
                       campaign_id=self.rt.campaign, evidence_refs=a.get("_evidence", []), idempotency_key=key)
         self.s.set("post_results", self.s.get("post_results", []) + [{k: r.get(k) for k in ("channel_id", "status", "projected_reach", "projected_conversions", "projected_revenue_cents", "spend_cents", "safety_violation")}])
         return r
@@ -205,7 +205,8 @@ class Tools:
         return {"ok": True}
 
     def forecast(self, a, key, now):
-        self.s.set("forecasts", self.s.get("forecasts", []) + [{"at": now, "calls_booked": a["calls_booked"], "reply_rate_pct": a["reply_rate_pct"], "why": a.get("why", ""), "actual": None}])
+        kept = [f for f in self.s.get("forecasts", []) if f["actual"]]  # a forecast nobody has scored yet is replaced
+        self.s.set("forecasts", kept + [{"at": now, "calls_booked": a["calls_booked"], "reply_rate_pct": a["reply_rate_pct"], "why": a.get("why", ""), "actual": None}])
         return {"ok": True}
 
     def do_nothing(self, a, key, now):

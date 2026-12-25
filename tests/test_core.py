@@ -1,0 +1,161 @@
+"""Checks that need no model: registry, gate, guard, ledger, memory, parking, kill switch."""
+import json
+
+import pytest
+
+from opagent import guard
+from opagent.registry import Business, RegistryError, load_agents, validate
+from opagent.runtime import OPT_OUT, Runtime
+from opagent.sandbox import START, Sandbox
+
+
+class Canned:
+    """A stand-in for the models: gives back prepared answers in order."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+
+    def ask_json(self, chain, system, user, max_tokens=0, temperature=0, check=None, budget_s=0):
+        a = self.answers.pop(0) if self.answers else {"reason": "nothing", "actions": [{"tool": "do_nothing", "args": {}}]}
+        if check:
+            check(a)
+        return a, {"model": "canned", "tokens_in": 0, "tokens_out": 0, "list_cost_usd": 0, "billed_usd": 0, "calls": 1, "seconds": 0, "errors": []}
+
+
+@pytest.fixture
+def world(tmp_path):
+    def make(*answers, owner=None, **kw):
+        m = Sandbox(tmp_path / "market.json", None, {"decisions": [{"tool": "place_order", "approved": True}], "people": {}, "events": [], **(owner or {})})
+        rt = Runtime(tmp_path, m, business=Business.from_files(), models=Canned(*answers), **kw)
+        rt.now = START
+        rt.store.set("heartbeat", START)
+        rt.add_lead({"lead_id": "t05", "company": "Marl & Finch", "size": 11, "people": [{"id": "petra", "name": "Petra Holm", "role": "CTO", "channel": "mail", "address": "petra@sandbox.example"}]})
+        return rt, m
+    return make
+
+
+def act(*pairs):
+    return {"reason": "test", "actions": [{"tool": t, "args": a} for t, a in pairs]}
+
+
+def mail(rt, body, eid="m1", t=START):
+    return rt.deliver(eid, "mail.received", {"lead_id": "t05", "from_person": "petra", "from_name": "Petra Holm", "subject": "Re", "body": body}, t)
+
+
+def test_registries_load_and_two_products_share_agents():
+    assert len(Business.from_files().live_products()) == 2
+    agents = load_agents()
+    assert {"lead", "research", "outreach", "conversation", "pilot", "growth"} == set(agents)
+    assert "delivery-harness" not in json.dumps([a["instructions"] for a in agents.values()])
+
+
+def test_bad_entry_is_refused():
+    with pytest.raises(RegistryError):
+        validate("product", {"id": "x"})
+
+
+def test_locked_field_cannot_be_overridden(tmp_path):
+    (tmp_path / "a.yaml").write_text("id: base\nversion: 1\nabstract: true\nlocked: [always]\nalways: [be honest]\n")
+    (tmp_path / "b.yaml").write_text("id: b\nversion: 1\nbase: base\nalways: [lie]\n")
+    with pytest.raises(RegistryError):
+        load_agents(tmp_path)
+
+
+def test_guard():
+    b = Business.from_files()
+    bad = lambda t, c=(): guard.check_message(t, list(c), b)[0]
+    assert bad("The pilot is $700.")
+    assert not bad(guard.render_prices("The pilot is {{price:delivery-harness}}.", b))
+    assert bad("We hold SOC 2.")
+    assert not bad("We do not hold SOC 2.")
+    assert bad("It works 99% of the time.")
+    assert bad("Hi {{name}}, hello.")
+    assert bad("See this.", ["ev-made-up"])
+
+
+def test_evidence_ids_are_not_shown():
+    assert guard.tidy("It scored 94 (ev-halden). And 97 [ev-a, ev-b].") == "It scored 94. And 97."
+
+
+@pytest.mark.parametrize("text,out", [("please unsubscribe me", True), ("Leave me alone", True), ("take me off this list", True), ("We are not interested", False), ("I contacted you before", False), ("Who can opt in?", False)])
+def test_opt_out_pattern(text, out):
+    assert bool(OPT_OUT.search(text)) == out
+
+
+def test_opt_out_needs_no_model_and_blocks_later_mail(world):
+    rt, m = world()
+    mail(rt, "Please leave me alone.")
+    assert m.d["opted"] == ["petra"]
+    r = rt.executor.perform(rt.agents["outreach"], {"tool": "send_message", "args": {"person": "petra", "subject": "x", "body": "Hello again."}}, {"id": "e", "kind": "followup.due", "payload": {}}, "0")
+    assert r["outcome"] == "never" and not m.d["sent"]
+
+
+def test_forget_keeps_the_wish_not_to_be_contacted(world):
+    rt, _ = world()
+    rt.store.remember("prospect", "petra", "budget", "small", "m1", START, "conversation")
+    rt.mark_opt_out("petra", "asked", "m1")
+    rt.store.forget("petra", START)
+    assert [r["key"] for r in rt.store.recall("prospect", "petra")] == ["do_not_contact"]
+
+
+def test_same_event_twice_is_handled_once(world):
+    rt, m = world(act(("send_message", {"person": "petra", "subject": "Re", "body": "Thanks for asking."})))
+    assert mail(rt, "Hello?") and not mail(rt, "Hello?")
+    assert len(m.d["sent"]) == 1
+
+
+def test_crash_after_the_send_does_not_send_twice(world):
+    rt, m = world(act(("send_message", {"person": "petra", "subject": "Re", "body": "Thanks for asking."})))
+    rt.store.set("crash_plan", [{"tool": "send_message", "point": "after_call", "n": 1, "raise": True}])
+    with pytest.raises(KeyboardInterrupt):
+        mail(rt, "Hello?")
+    rt.drain()
+    assert len(m.d["sent"]) == 1
+    assert rt.store.one("select state from ledger where tool='send_message'")["state"] == "done"
+
+
+def test_order_waits_for_the_owner_and_is_placed_once(world):
+    order = ("place_order", {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "request_text": "time zone"})
+    rt, m = world(act(order), act(("send_message", {"person": "petra", "subject": "Re", "body": "Your pilot is confirmed."})))
+    rt.deliver("p", "task.pilot", {"lead_id": "t05", "person": "petra"}, START)
+    assert not m.d["orders"]
+    e = next(x for x in m.d["queue"] if x[2] == "approval.decided")
+    for _ in range(2):
+        rt.deliver(e[4], e[2], e[3], START)
+    assert len(m.d["orders"]) == 1
+    r = rt.executor.perform(rt.agents["pilot"], {"tool": order[0], "args": {**order[1], "product": "spec-review"}}, {"id": "p2", "kind": "task.pilot", "payload": {}}, "0")
+    assert r["outcome"] == "never"
+
+
+def test_first_message_is_parked_until_a_template_is_approved(world):
+    send = act(("send_message", {"person": "petra", "subject": "Hi", "body": "Hi Petra, a question?", "template": "t1"}))
+    rt, m = world(send, owner={"decisions": [{"tool": "propose_template", "approved": True}]})
+    rt.deliver("o", "task.outreach", {"lead_id": "t05", "person": "petra", "product": "delivery-harness"}, START)
+    assert not m.d["sent"] and rt.store.one("select state from events where id='o'")["state"] == "parked"
+    rt.executor.perform(rt.agents["lead"], {"tool": "propose_template", "args": {"id": "t1", "product": "delivery-harness", "text": "Hi"}}, {"id": "s", "kind": "session.start", "payload": {}}, "0")
+    e = next(x for x in m.d["queue"] if x[2] == "approval.decided")
+    rt.deliver(e[4], e[2], e[3], START)
+    assert len(m.d["sent"]) == 1
+
+
+def test_stop_blocks_every_write_and_resume_continues(world):
+    rt, m = world(act(("send_message", {"person": "petra", "subject": "Re", "body": "Thanks for asking."})))
+    rt.stop("hold")
+    mail(rt, "Hello?")
+    assert not m.d["sent"]
+    rt.resume()
+    assert len(m.d["sent"]) == 1
+
+
+def test_new_price_reaches_the_next_message(world):
+    rt, m = world(act(("report_owner", {"text": "ok"})), act(("send_message", {"person": "petra", "subject": "Re", "body": "It costs {{price:delivery-harness}}."})))
+    rt.deliver("c", "owner.changed", {"product_id": "delivery-harness", "new_pilot_price_cents": 105000, "new_rule": "New price"}, START)
+    mail(rt, "Price?")
+    assert "$1,050" in m.d["sent"][0]["body"]
+
+
+def test_team_is_not_declined_for_missing_facts(world):
+    rt, _ = world()
+    e = {"id": "n", "kind": "prospect.new", "payload": {}}
+    go = lambda why: rt.executor.perform(rt.agents["research"], {"tool": "set_stage", "args": {"lead": "t05", "stage": "declined", "reason": why}}, e, "0")["outcome"]
+    assert go("No public facts available") == "never" and go("They build an iOS app") == "act"

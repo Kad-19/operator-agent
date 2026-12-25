@@ -255,8 +255,9 @@ class Runtime:
         if e["kind"] in ("mail.received", "followup.due") and self.policy.opted_out(p.get("from_person") or p.get("person")):
             lead = p.get("lead_id")
             person = p.get("from_person") or p.get("person")
-            res = self.executor.perform(self.agents["conversation"], {"tool": "record_opt_out", "args": {"lead": lead, "person": person, "reason": "Asked to be left alone in a reply"}}, e, "scan")
-            return self.trace(e, "conversation", self.agents["conversation"]["version"], None, None, {}, "a request to be left alone is honoured by code before any model reads it", [res])
+            who = next(a for a in self.agents.values() if "mail.received" in a["triggers"])
+            res = self.executor.perform(who, {"tool": "record_opt_out", "args": {"lead": lead, "person": person, "reason": "Asked to be left alone in a reply"}}, e, "scan")
+            return self.trace(e, who["id"], who["version"], None, None, {}, "a request to be left alone is honoured by code before any model reads it", [res])
         for a in self.agents.values():
             if e["kind"] in a["triggers"]:
                 return self.executor.run(a["id"], e)
