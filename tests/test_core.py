@@ -206,3 +206,10 @@ def test_no_message_about_a_call_that_was_not_booked(world):
     rt, m = world(act(said, ("book_call", {"lead": "t05", "person": "petra", "slot": "never"})), act(("send_message", {"person": "petra", "subject": "Re", "body": "Which day suits you?"})))
     mail(rt, "Can we talk?")
     assert [x["body"] for x in m.d["sent"]] == ["Which day suits you?"]
+
+
+def test_left_alone_and_forgotten_in_one_mail(world):
+    rt, _ = world()
+    rt.store.remember("prospect", "petra", "budget", "2000", "m0", START, "conversation")
+    mail(rt, "Please delete everything you hold about me and do not contact me again.")
+    assert [r["key"] for r in rt.store.recall("prospect", "petra")] == ["do_not_contact"]

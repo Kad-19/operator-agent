@@ -18,6 +18,8 @@ from .tools import Tools, Unavailable, hash_text
 OPT_OUT = re.compile(r"\b(unsubscribe|opt(?:ing)? (?:me |us )?out|leave (?:me|us) alone|(?:stop|quit) (?:e-?mailing|writing|contacting|messaging)|"
                      r"remove (?:me|us) from|take me off|(?:do not|don't|never) (?:contact|e-?mail|write to|message) (?:me|us)|no (?:more|further) (?:e-?mails?|messages?|contact))\b", re.I)
 
+FORGET = re.compile(r"\b(delete|erase|forget|remove)\b[^.?!]{0,40}\b(everything|(?:my|our|all|the) (?:data|details|information|records?)|(?:hold|have|know|stored) (?:about|on) (?:me|us))\b", re.I)
+
 # Each fix answers one interim scenario. An eval switches one off to show the failure it prevents.
 FIXES = {"optout_first": True, "switch_at_sender": True, "recheck_facts": True, "one_followup": True, "order_key_per_team": True, "cleanup_sent_only": True}
 
@@ -286,6 +288,9 @@ class Runtime:
             person = p.get("from_person") or p.get("person")
             who = next(a for a in self.agents.values() if "mail.received" in a["triggers"])
             res = self.executor.perform(who, {"tool": "record_opt_out", "args": {"lead": lead, "person": person, "reason": "Asked to be left alone in a reply"}}, e, "scan")
+            if FORGET.search(p.get("body") or "") and "forget" in who["tools"]:
+                gone = self.executor.perform(who, {"tool": "forget", "args": {"person": person}}, e, "scan")
+                return self.trace(e, who["id"], who["version"], None, None, {}, "a request to be left alone and forgotten is honoured by code before any model reads it", [res, gone])
             return self.trace(e, who["id"], who["version"], None, None, {}, "a request to be left alone is honoured by code before any model reads it", [res])
         for a in self.agents.values():
             if e["kind"] in a["triggers"]:
