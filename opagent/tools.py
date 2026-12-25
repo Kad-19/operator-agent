@@ -183,7 +183,7 @@ class Tools:
         return {"answer": r.get("reply", r)}
 
     def report_owner(self, a, key, now):
-        return self.call("teamchat_post", channel=self.rt.business.owner["reach"]["channel"], text=a["text"][:1900], idempotency_key=key)
+        return self.call("teamchat_post", channel=self.rt.business.owner["reach"]["channel"], text=guard.render_prices(a["text"], self.rt.business)[:1900], idempotency_key=key)
 
     def publish_post(self, a, key, now):
         media = {m["id"]: m for m in self.s.get("media", [])}
