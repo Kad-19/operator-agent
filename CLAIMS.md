@@ -26,4 +26,19 @@ The grades were read from my own runs on the Sim Hours platform; the file lists 
 | A second product runs through the same agents by its entry alone | [registries/products/spec-review.yaml](registries/products/spec-review.yaml), eval `second-product` |
 | Market Week grades | [traces/market-week/grades.json](traces/market-week/grades.json) |
 
-@@GAPS@@
+## Known gaps
+
+- **The market is simulated.** The teams follow scripts in `market/`, and I wrote them. Reply and booking rates there say nothing about a real inbox. No real person or company was contacted, and none is in memory.
+- **The owner is simulated too.** Approvals in the sales week come from `market/owner_script.yaml`, not from a person reading each request.
+- **"Call held" means the simulated calendar passed the time.** No call took place.
+- **The real Week 2 harness was not called.** A stand-in with the same front door (submit an order, ask its status) plays it, so a pilot marked `live` or `delivered` shows the hand-off, not a real delivery.
+- **The Week 2 results are listed from the platform.** The Week 2 repository is not linked here, so its raw traces are not in this one.
+- **Exactly once depends on the other side.** If a service accepts a request, loses the answer and also ignores our key, a repeat is possible. We look the action up first, and that needs a service that can be asked.
+- **The second reader that checks claims is a model.** It can miss an invented claim or block a true one. The checks for price, opt-out, kill switch and approval are code.
+- **The models are free-tier and small.** They gave different answers to the same case in repeated tries; the failed tries are listed in `evals/RESULTS.md`.
+- **Design changed after practice.** I fixed problems seen in trial weeks and in Market Week practice runs. The fixes are general rules, not answers to a named prospect, but the evals and the market were written by the same person who fixed them.
+- **Forecasts are weak.** `RESULTS.md` shows forecast next to actual for each week.
+
+## Note to the owner
+
+Do not switch this on for real people yet. Before that: connect a real mailbox behind the same gate, keep `wait` on every first message for the first weeks, read the refusals weekly, and get legal advice on cold email in each country you write to. Your kill switch works at the last door, so pulling it stops messages that were already decided.

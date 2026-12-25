@@ -21,7 +21,7 @@
 | lead | plans toward the goal, forecasts, reports | propose_template (waits), set_plan, forecast, report_owner, ask | all, through the plan |
 | research | decides fit, finds one true observation | delegate, set_stage | outreach |
 | outreach | first message and follow-ups | send_message | nobody |
-| conversation | answers a person | send_message, book_call, request_discount, record_opt_out, record_inbound, hand_off, forget, schedule_followup, set_stage, delegate | pilot, owner |
+| conversation | answers a person | send_message, book_call, request_discount, record_opt_out, record_inbound, hand_off, forget, schedule_followup, cancel_order, set_stage, delegate | pilot, owner |
 | pilot | one order per yes, keeps the customer informed | quote, place_order (waits), send_message, hand_off | delivery channel |
 | growth | public posts, where a market has channels | publish_post | nobody |
 
