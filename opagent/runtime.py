@@ -180,7 +180,7 @@ class Runtime:
             if x["tool"] == "propose_template":
                 self.store.x("update events set state='new' where state='parked'")
             if x["tool"] == "place_order" and res["outcome"] != "never":
-                self.child(event, "task.pilot", {"lead_id": x["args"]["lead"], "person": x["args"].get("person"), "task": "The owner approved the pilot order and it is placed. Tell the customer the order is confirmed and when it starts. If that is not the week they asked for, say why."})
+                self.child(event, "task.pilot", {"lead_id": x["args"]["lead"], "person": x["args"].get("person"), "task": "The owner approved the pilot order and it is placed. Tell the customer the order is confirmed and when it starts. If that is not the week they asked for, say why, and that they can still take the order back before it begins."})
         else:
             self.trace(event, row["agent"], agent["version"], None, None, {}, f"the owner refused: {note}", [{"tool": x["tool"], "args": x["args"], "outcome": "never", "rule": "owner-decision", "why": note, "result": None, "key": row["id"]}])
             if x["tool"] == "propose_template":

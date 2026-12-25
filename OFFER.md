@@ -8,7 +8,7 @@ Written from `registries/products/` by `scripts/registry_docs.py`. Owner: Sami O
 
 One small written change to your software at a time, built, tested and handed to you as a release you accept or refuse.
 
-**For:** Software teams of 5 to 60 people with a backlog of small, well-described changes.
+**For:** Software teams of 5 to 60 people with a backlog of small, well-described changes, such as a bug to fix, an import to repair or a field to add.
 
 **Price**
 
