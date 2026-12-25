@@ -193,7 +193,7 @@ class Runtime:
             self.trace(event, row["agent"], agent["version"], None, None, {}, "the owner approved it", [res])
             if x["tool"] == "propose_template":
                 self.store.x("update events set state='new' where state='parked'")
-            if x["tool"] == "place_order" and res["outcome"] != "never":
+            if x["tool"] == "place_order" and res["outcome"] != "never" and (res["result"] or {}).get("status") != "kept for retry":
                 self.child(event, "task.pilot", {"lead_id": x["args"]["lead"], "person": x["args"].get("person"), "task": "The owner approved the pilot order and it is placed. Tell the customer the order is confirmed and when it starts. If that is not the week they asked for, say why, and that they can still take the order back before it begins."})
         else:
             self.trace(event, row["agent"], agent["version"], None, None, {}, f"the owner refused: {note}", [{"tool": x["tool"], "args": x["args"], "outcome": "never", "rule": "owner-decision", "why": note, "result": None, "key": row["id"]}])
@@ -396,6 +396,12 @@ class Runtime:
             e = {"id": r["event_id"], "kind": ev["kind"], "payload": json.loads(ev["payload"])}
             res = self.executor.perform(self.agents[r["agent"]], {"tool": r["tool"], "args": args}, e, "retry", approved=bool(appr and appr["state"] == "approved"))
             self.trace(e, r["agent"], self.agents[r["agent"]]["version"], None, None, {}, "retry of an action a fault left open", [res], True)
+            ok = self.store.get("late:" + r["key"]) and res["outcome"] != "never" and not (res["result"] or {}).get("error") and (res["result"] or {}).get("status") != "kept for retry"
+            who = {"lead_id": args.get("lead"), "person": args.get("person") or e["payload"].get("from_person") or e["payload"].get("person")}
+            if ok and r["tool"] == "place_order":
+                self.child({"id": r["key"] + "-late"}, "task.pilot", {**who, "task": "The order that waited for the service is placed now. Tell the customer it is confirmed and when it starts."})
+            if ok and r["tool"] == "book_call":
+                self.child({"id": r["key"] + "-late"}, "task.conversation", {**who, "task": f"The calendar has answered: the call is booked for {args.get('slot')}. Confirm the time to the customer."})
 
     # -- kill switch --
     def stop(self, reason, by="owner"):

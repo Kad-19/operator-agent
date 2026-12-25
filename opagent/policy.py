@@ -214,6 +214,11 @@ class Policy:
             return "give `quote`: the words of this mail that ask for no more messages. If it has none, this is a plain no: set_stage declined and thank them in one line"
 
     def _order_pending(self, a, p, now, ev, tool):
+        said = lambda words: re.search(rf"\b({words})\b", a.get("body") or "", re.I)
+        if self.store.one("select key from ledger where state='intent' and tool='place_order' and lead=?", a.get("lead")) and said("placed|confirmed|is set|all set|scheduled (?:to start|for)"):
+            return "the order service has not answered yet; say that the order is being processed and that you will confirm"
+        if self.store.one("select key from ledger where state='intent' and tool='book_call' and lead=?", a.get("lead")) and said("(?:have|is|are) booked|confirmed"):
+            return "the calendar has not answered yet; say that you will confirm the time"
         if ev.get("kind") != "approval.decided" and self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%") \
                 and re.search(r"\b(placed|confirmed|is set|all set|have (?:ordered|booked) (?:your|the) pilot|(?:pilot|it) (?:starts|will start))\b", a.get("body") or "", re.I):
             return "the order still waits for the owner's decision; say that it is being checked and that you will confirm, and promise no date"

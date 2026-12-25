@@ -76,13 +76,17 @@ class Executor:
             acts = sorted(acts, key=lambda x: x["tool"] not in ("quote", "request_discount", "place_order", "book_call", "record_opt_out"))  # facts first, then the words about them
             to_pilot = any(x["tool"] == "delegate" and x["args"].get("agent") == "pilot" for x in acts)
             bad = lambda r: r["outcome"] == "never" or isinstance(r["result"], dict) and bool(r["result"].get("error"))
+            kept = lambda r: isinstance(r["result"], dict) and r["result"].get("status") == "kept for retry"
             results = []
             for i, x in enumerate(acts):
+                late = next((r["tool"] for r in results if r["tool"] in ("book_call", "place_order") and kept(r)), None)
                 failed = next((r["tool"] for r in results if r["tool"] in ("book_call", "place_order", "request_discount") and bad(r)), None)
                 if x["tool"] == "send_message" and to_pilot:
                     r = self._res(x["tool"], x["args"], "never", "one-voice", "the pilot agent writes to this customer about the order; no second message", None)
                 elif x["tool"] == "send_message" and failed:
                     r = self._res(x["tool"], x["args"], "never", "facts-first", f"held back: {failed} did not happen, so a message about it would be untrue", None)
+                elif x["tool"] == "send_message" and late:
+                    r = self._res(x["tool"], x["args"], "never", "facts-first", f"held back: the service has not confirmed {late} yet. It is tried again by itself, and you are woken when it is done. Say only that it is being processed and that you will confirm", None)
                 else:
                     r = self.perform(a, x, event, f"{turn}.{i}")
                 results.append(r)
@@ -140,6 +144,7 @@ class Executor:
         try:
             r = getattr(self.rt.tools, tool)(args, key, now)
         except Unavailable as e:
+            self.s.set("late:" + key, True)  # whoever waits for this is told when it is done, see retry_open
             return self._res(tool, args, d.outcome, d.rule, d.why, {"status": "kept for retry", "service": str(e)}, key)
         self.rt.crash(tool, "after_call")
         self.s.ledger_done(key, r, "refused" if r.get("error") else "done")

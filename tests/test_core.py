@@ -251,3 +251,24 @@ def test_their_subject_line_is_not_our_claim(world):
     go = lambda subject, body: rt.executor.perform(rt.agents["conversation"], {"tool": "send_message", "args": {"person": "petra", "subject": subject, "body": body}}, {"id": subject[:9] + body, "kind": "mail.received", "payload": {}}, "0")["outcome"]
     assert go("Re: Pilot pricing - 20% discount", "The price stands. The owner will answer you.") == "act"
     assert go("20% discount for you", "The price has changed.") == "never" and go("Re: Pilot pricing - 20% discount", "You get 20% off.") == "never"
+
+
+def test_order_is_not_called_placed_before_the_service_answers(world):
+    order = ("place_order", {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "request_text": "time zone"})
+    say = lambda t: ("send_message", {"person": "petra", "subject": "Pilot", "body": t})
+    rt, m = world(act(order, say("Your pilot is placed.")), act(say("Your pilot is confirmed.")), act(say("Your order is being processed; I will confirm it.")), act(say("Your pilot is confirmed.")))
+    rt.business.owner["approves"]["place_order"] = "act"
+    rt.business.rules = [r for r in rt.business.rules if r["id"] not in ("O9", "O13")]
+    down, real = [True], rt.tools.place_order
+    from opagent.tools import Unavailable
+
+    def place(a, key, now):
+        if down[0]:
+            raise Unavailable("down")
+        return real(a, key, now)
+    rt.tools.place_order = place
+    rt.deliver("p", "task.pilot", {"lead_id": "t05", "person": "petra"}, START)
+    assert [s["body"] if "body" in s else s["text"] for s in m.d["sent"]] == ["Your order is being processed; I will confirm it."]
+    down[0] = False
+    rt.drain()
+    assert len(m.d["orders"]) == 1 and len(m.d["sent"]) == 2
