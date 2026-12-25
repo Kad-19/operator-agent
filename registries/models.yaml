@@ -1,0 +1,26 @@
+# Free tiers only. list_price_per_m is the published paid price in US dollars per million tokens, used to report
+# what the same calls would cost; nothing was billed. Gemini prices: ai.google.dev pricing page, read 2026-12-25.
+# The Nvidia endpoint is a free trial endpoint with no published token price, so its list price is recorded as 0.
+models:
+  flash-lite:
+    model: gemini-3.5-flash-lite
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    key_env: Gemini_Key
+    rpm: 14
+    timeout_s: 30
+    list_price_per_m: {in: 0.30, out: 2.50}
+  flash-lite-3.1:
+    model: gemini-3.1-flash-lite
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    key_env: Gemini_Key
+    rpm: 14
+    timeout_s: 30
+    list_price_per_m: {in: 0.25, out: 1.50}
+  qwen:
+    model: qwen/qwen4-35b-a3b
+    base_url: https://integrate.api.nvidia.com/v1
+    key_env: Nvidia_Key
+    rpm: 30
+    timeout_s: 60
+    extra: {chat_template_kwargs: {enable_thinking: false}}
+    list_price_per_m: {in: 0, out: 0}

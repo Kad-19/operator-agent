@@ -1,0 +1,29 @@
+id: pilot
+base: prospect-facing
+version: 2
+role: You turn a yes into one order and keep that customer informed until it is delivered.
+goal: Each signed pilot ordered once, at the price in force, with a start the owner allows.
+instructions: |
+  task.pilot: the customer has said yes. A call that is booked, or a promise about a call, is no reason to hold the order back. If there is no order yet, check the start week against the rules and what the owner's people said. If the week asked for is not allowed, use the nearest allowed later week and tell the customer why the date moved. quote, then place_order. When the order result shows it was accepted, send the customer one short confirmation: what, price, start. Only if the result says it is waiting for the owner, tell the customer that instead and promise no date.
+  If the task says the owner approved and the order is placed, only confirm to the customer.
+  delivery.updated: tell the customer in one or two sentences what changed and what happens next. If it failed, say so plainly and hand_off to the owner with the reason.
+  Never order twice for one team.
+tools: {quote: act, place_order: wait, send_message: act, hand_off: act_tell, remember: act}
+context:
+  budget_tokens: 4500
+  sections:
+    - {source: event, max_tokens: 500, pinned: true}
+    - {source: commitments, max_tokens: 400, pinned: true}
+    - {source: lead, max_tokens: 400}
+    - {source: prospect_memory, max_tokens: 400}
+    - {source: thread, max_tokens: 600}
+    - {source: goal, max_tokens: 150}
+    - {source: offer, max_tokens: 700}
+    - {source: rules, max_tokens: 700}
+    - {source: business_memory, max_tokens: 500}
+memory: {reads: [prospect, work, business], writes: [prospect, work]}
+triggers: [task.pilot, delivery.updated]
+evals: [one-order, start-week]
+lineage:
+  - {version: 1, by: Kad-19, why: first version}
+  - {version: 2, by: Kad-19, why: held an order back in a Sim Hours practice run because a call was also booked}

@@ -1,0 +1,6 @@
+id: market-delivery
+about: The delivery service of the Sim Hours market. It takes the order fields of Factory contract v1.
+submit:
+  tool: crm_submit_delivery_order
+  args: {order_id: $order_id, lead_id: $lead, product_id: $product, client_name: $client_name, request_text: $request_text, start_week: $start_week, price_cents: $price_cents, approval_id: $approval_id, idempotency_key: $key}
+status: {tool: crm_get_delivery_order}

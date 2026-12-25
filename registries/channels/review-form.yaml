@@ -1,0 +1,6 @@
+id: review-form
+about: The spec review product. A form the owner reads; there is no software behind it.
+submit:
+  tool: review_form_submit
+  args: {order_id: $order_id, client_name: $client_name, request_text: $request_text, start: $start_week}
+status: {tool: review_form_status}

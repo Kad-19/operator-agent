@@ -1,0 +1,18 @@
+id: spec-review
+version: 1
+status: live
+owner: sami
+name: Spec review
+delivers: A written review of one short spec - what is unclear, what is missing, what to test - returned the next working day.
+for_whom: Teams that have work to hand over but no written spec, or one they do not trust.
+fit_signs: [no specs, unclear tickets]
+prices:
+  pilot: {cents: 12000, unit: "fixed, for one spec of up to two pages"}
+evidence:
+  - {id: ev-sample-review, claim: "A sample review of a one-page spec, listing nine open questions and five tests, can be sent on request.", file: evidence/spec-review/sample-review.md, measured: "2026-12-25"}
+limits:
+  - {text: "writing the software", terms: [write the software for you]}
+delivery: {channel: review-form}
+capacity: three a week
+lineage:
+  - {version: 1, by: Kad-19, at: "2026-12-25", why: "second product, added as an entry only, to show that no code changes"}

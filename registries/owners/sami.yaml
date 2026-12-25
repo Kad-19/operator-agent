@@ -1,0 +1,17 @@
+id: sami
+version: 1
+name: Sami Odeh
+company: Harness for Hire
+reach: {channel: approvals, person: sami, calendar: sami}
+goal:
+  text: Eight qualified calls booked in four weeks.
+  measure: A call counts when the person who can decide is in it or is brought into it.
+  target: 8
+  weeks: 4
+approves: {}
+stand_in: {name: Noor Haddad, may_approve: [propose_template], never: [prices, discounts, place_order]}
+voice: Short, direct, a developer writing to a developer. No sales words. Signs as Sami.
+people:
+  - {id: noor, name: Noor Haddad, role: "part-time operations; stands in for Sami"}
+lineage:
+  - {version: 1, by: Kad-19, at: "2026-12-25", why: "first entry; the owner is the simulated one from the interim world"}

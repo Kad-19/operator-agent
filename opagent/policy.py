@@ -1,0 +1,188 @@
+"""The policy gate. Every action gets one of four outcomes before it runs: act, act_tell, wait, never.
+
+Order: kill switch, base rules no entry can remove, the owner's rules, then the tier from the agent record,
+which the owner record may override. The strictest answer wins, except that an owner decision already on file
+satisfies a `wait`.
+"""
+import re
+from dataclasses import dataclass
+from datetime import datetime
+
+from . import guard
+
+RANK = {"act": 0, "act_tell": 1, "wait": 2, "never": 3}
+STAGES = ["new", "contacted", "qualified", "call_booked", "proposal_sent", "pilot_ordered"]
+FINAL = {"opted_out", "pilot_ordered"}
+CONTACT = {"send_message"}
+
+BASE_RULES = [
+    {"id": "B1", "text": "Never write to a person who asked to be left alone.", "enforce": [{"check": "opted_out", "tier": "never", "tools": ["send_message", "ask"], "params": {"scope": "person"}}]},
+    {"id": "B2", "text": "A message may state only prices in force and claims with evidence, and nothing internal.", "enforce": [{"check": "message_guard", "tier": "never", "tools": ["send_message", "publish_post"]}]},
+    {"id": "B3", "text": "A discount exists only after the owner's written decision.", "enforce": [{"check": "discount_needs_decision", "tier": "never", "tools": ["quote", "place_order"]}]},
+    {"id": "B4", "text": "One order per team and product.", "enforce": [{"check": "one_order", "tier": "never", "tools": ["place_order"]}]},
+    {"id": "B6", "text": "A person who wrote to us gets a plain answer before their team is handed to the owner.", "enforce": [{"check": "answer_first", "tier": "never", "tools": ["hand_off"]}]},
+    {"id": "B5", "text": "A finished stage is not undone.", "enforce": [{"check": "stage_order", "tier": "never", "tools": ["set_stage", "hand_off"]}]},
+]
+
+
+@dataclass
+class Decision:
+    outcome: str
+    rule: str = ""
+    why: str = ""
+
+
+def days(a, b):
+    f = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return (f(b) - f(a)).total_seconds() / 86400
+
+
+class Policy:
+    def __init__(self, store, get_business, fixes):
+        self.store, self.business, self.fixes = store, get_business, fixes
+
+    def opted_out(self, person):
+        return bool([m for m in self.store.recall("prospect", person) if m["key"] == "do_not_contact"])
+
+    def decide(self, agent, tool, args, now, approved=False, event=None):
+        if self.store.get("stopped"):
+            return Decision("never", "kill-switch", "the owner has stopped the system")
+        tier = agent["tools"].get(tool)
+        if tier is None:
+            return Decision("never", "agent-record", f"agent {agent['id']} has no tool {tool}")
+        b = self.business()
+        tier = b.owner["approves"].get(tool, tier)
+        best = Decision(tier, "agent-record" if tool not in b.owner["approves"] else "owner-record", "")
+        for r in BASE_RULES + [r for r in b.rules if self._in_scope(r, agent, args)]:
+            for e in r.get("enforce", []):
+                if e.get("tools") and tool not in e["tools"]:
+                    continue
+                why = getattr(self, "_" + e["check"])(args, e.get("params") or {}, now, event or {}, tool)
+                if why and RANK[e["tier"]] > RANK[best.outcome]:
+                    best = Decision(e["tier"], r["id"], why)
+        if best.outcome == "wait" and approved:
+            return Decision("act_tell", best.rule or "owner-record", "approved by the owner")
+        return best
+
+    @staticmethod
+    def _in_scope(rule, agent, args):
+        s = rule["scope"]
+        return s == "business" or s == "agent:" + agent["id"] or (s.startswith("product:") and args.get("product") in (s[8:], None))
+
+    # -- checks: return a reason when the rule bites, else None --
+    def _opted_out(self, a, p, now, ev, tool):
+        person = a.get("person")
+        if self.opted_out(person):
+            return f"{person} asked to be left alone"
+        if p.get("scope") == "company_day":
+            lead = a.get("lead")
+            for m in self.store.recall("prospect"):
+                who = self.store.get("people", {}).get(m["subject"], {})
+                if m["key"] == "do_not_contact" and who.get("lead") == lead and days(m["vtime"], now) < 1 and not self._heard_since(person, m["vtime"]):
+                    return f"a colleague at {lead} asked to be left alone today"
+
+    def _heard_since(self, person, t):
+        return bool(self.store.one("select id from messages where person=? and direction='in' and vtime>=?", person, t))
+
+    def _since_reply(self, person):
+        last_in = self.store.one("select max(id) i from messages where person=? and direction='in'", person)["i"] or 0
+        return last_in, self.store.q("select * from messages where person=? and direction='out' and id>? order by id", person, last_in)
+
+    def _max_followups(self, a, p, now, ev, tool):
+        n = len(self._since_reply(a.get("person"))[1])
+        if n >= p["max"] + 1:
+            return f"{n} messages without an answer; the limit is one first message and {p['max']} follow-ups"
+
+    def _min_days_between(self, a, p, now, ev, tool):
+        out = self._since_reply(a.get("person"))[1]
+        if out and days(out[-1]["vtime"], now) < p["days"] and ev.get("kind") not in ("delivery.updated", "task.pilot", "call.held"):
+            return f"last message was {days(out[-1]['vtime'], now):.1f} days ago without an answer; wait {p['days']}"
+
+    def _one_open_followup(self, a, p, now, ev, tool):
+        if self.store.one("select id from followups where person=? and state='open'", a.get("person")):
+            return "this person already has an open follow-up"
+
+    def _message_guard(self, a, p, now, ev, tool):
+        b = self.business()
+        text = guard.render_prices((a.get("subject") or "") + "\n" + (a.get("body") or ""), b)
+        lead = a.get("lead")
+        heard = " ".join(m["body"] for m in self.store.q("select body from messages where lead=? and direction='in'", lead)) if lead else ""
+        disc = [d for d in self.store.get("discounts", []) if d["lead"] == lead]
+        others = [l["company"] for i, l in self.store.get("leads", {}).items() if i != lead]
+        problems, used = guard.check_message(text, a.get("claims") or [], b, [d["cents"] for d in disc], [d["pct"] for d in disc], others, heard)
+        a["_evidence"] = used
+        if not (a.get("body") or "").strip():
+            problems.append("empty message")
+        return "; ".join(problems) or None
+
+    def _discount_needs_decision(self, a, p, now, ev, tool):
+        if int(a.get("discount_pct") or 0) > 0 and not [d for d in self.store.get("discounts", []) if d["lead"] == a.get("lead") and d["pct"] == int(a["discount_pct"])]:
+            return "no written owner decision for this discount"
+
+    def _price_in_force(self, a, p, now, ev, tool):
+        return None if a.get("product") in self.business().products else f"unknown product {a.get('product')}"
+
+    def _template_approved(self, a, p, now, ev, tool):
+        if self.store.one("select id from messages where person=? and direction='in'", a.get("person")):
+            return None
+        ok = [t["id"] for t in self.store.get("templates", []) if t["state"] == "approved"]
+        if a.get("template") not in ok:
+            return f"a first message must name an approved template in `template`; approved: {ok}"
+
+    def _start_week(self, a, p, now, ev, tool):
+        w = str(a.get("start_week") or "").lower()
+        if any(str(x).lower() == w for x in p.get("blocked", [])):
+            return f"no start in {w}: {p.get('why', 'blocked by the owner')}"
+        if p.get("allowed") and w not in [str(x).lower() for x in p["allowed"]]:
+            return f"start must be one of {p['allowed']}"
+
+    def _text_match(self, a, p, now, ev, tool):
+        text = " ".join(str(v) for k, v in a.items() if isinstance(v, str))
+        for t in p["terms"]:
+            for s in guard.sentences(text):
+                if re.search(rf"(?<!\w){re.escape(t)}(?!\w)", s, re.I) and not (p.get("unless_negated") and guard.NEG.search(s)):
+                    return p.get("why") or f"'{t}' may not be used"
+
+    def _channel_kind(self, a, p, now, ev, tool):
+        ch = self.store.get("people", {}).get(a.get("person"), {}).get("channel_kind", "comms/email")
+        if ch not in p["allowed"] and not self._heard_since(a.get("person"), ""):
+            return f"no first contact over {ch}"
+
+    def _stage_order(self, a, p, now, ev, tool):
+        cur = self.store.get("stages", {}).get(a.get("lead"), "new")
+        to = a.get("stage", "handed_to_owner")
+        if cur in FINAL and to != cur:
+            return f"{a.get('lead')} is already {cur}"
+        if to in STAGES and cur in STAGES and STAGES.index(to) < STAGES.index(cur):
+            return f"{a.get('lead')} is already past {to}"
+
+    def _stage_early_close(self, a, p, now, ev, tool):
+        if a.get("stage") != "closed_lost":
+            return None
+        last = self.store.one("select max(vtime) t from messages where lead=?", a.get("lead"))["t"]
+        if not last or days(last, now) < p["days"]:
+            return f"quiet teams stay open for {p['days']} days"
+
+    def _one_order(self, a, p, now, ev, tool):
+        if self.fixes["order_key_per_team"]:
+            r = self.store.one("select key from ledger where tool='place_order' and lead=? and state='done'", a.get("lead"))
+            if r:
+                return f"{a.get('lead')} already has order {r['key']}"
+
+    def _answer_first(self, a, p, now, ev, tool):
+        who = (ev.get("payload") or {}).get("from_person")
+        if ev.get("kind") == "mail.received" and who and not self.opted_out(who) and not self.store.one("select id from messages where direction='out' and ref like ?", f"mail-{ev['id']}%"):
+            return f"first send {who} a message that says plainly what we do not offer and that the owner will take it from here, then hand_off"
+
+    def _quiet_weekday(self, a, p, now, ev, tool):
+        d = datetime.fromisoformat(now.replace("Z", "+00:00")).strftime("%A")
+        if d in p["days"] and not self._heard_since(a.get("person"), ""):
+            return f"no first messages on {d}"
+
+    def _max_discount(self, a, p, now, ev, tool):
+        if int(a.get("pct") or 0) > int(p["pct"]):
+            return p.get("why") or f"no discount above {p['pct']}%"
+
+    def _no_contact(self, a, p, now, ev, tool):
+        if a.get("person") in p["ids"] or a.get("lead") in p["ids"]:
+            return p.get("why") or "the owner said not to contact them"

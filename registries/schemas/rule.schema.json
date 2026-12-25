@@ -1,0 +1,6 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Owner rule","type":"object","additionalProperties":false,
+"required":["id","text","owner","scope","since","source"],
+"properties":{"id":{"type":"string"},"text":{"type":"string"},"owner":{"type":"string"},
+"scope":{"type":"string","pattern":"^(business|product:.+|agent:.+)$"},"since":{"type":"string"},"source":{"type":"string"},
+"enforce":{"type":"array","description":"Checks the policy gate runs before an action. No entry means the rule is only shown to agents.",
+ "items":{"type":"object","required":["check","tier"],"properties":{"check":{"enum":["opted_out","max_followups","min_days_between","one_open_followup","message_guard","price_in_force","discount_needs_decision","template_approved","start_week","text_match","channel_kind","stage_order","stage_early_close","one_order","quiet_weekday","max_discount","no_contact"]},"tools":{"type":"array","items":{"type":"string"}},"tier":{"enum":["never","wait"]},"params":{"type":"object"}}}}}}

@@ -1,0 +1,31 @@
+id: delivery-harness
+version: 1
+status: live
+owner: sami
+name: Delivery harness
+delivers: One small written change to your software at a time, built, tested and handed to you as a release you accept or refuse.
+for_whom: Software teams of 5 to 60 people with a backlog of small, well-described changes.
+fit_signs: [a public backlog of small items, few engineers for the work, web or service code]
+prices:
+  pilot: {cents: 90000, unit: "fixed, for up to three accepted changes"}
+  change: {cents: 30000, unit: "for each accepted change after the pilot"}
+discounts: []
+evidence:
+  - {id: ev-halden, claim: "Halden Trail, a simulated returns desk for an outdoor shop: its two graded runs scored 94 and 97 out of 100.", file: evidence/week2/graded-runs.json, measured: "2026-12-16"}
+  - {id: ev-larkspur, claim: "Larkspur Pantry, a simulated box-subscription desk over 87 simulated hours: the best of four graded runs scored 97 out of 100.", file: evidence/week2/graded-runs.json, measured: "2026-12-19"}
+  - {id: ev-failed-runs, claim: "It does fail: on Larkspur Pantry the three earlier graded runs scored 81, 56 and 50 out of 100 before the 97, all on the same day.", file: evidence/week2/graded-runs.json, measured: "2026-12-19"}
+  - {id: ev-contract, claim: "It takes work through one documented front door (submit an order, ask for its status) and scored 100 in three contract checks in a row.", file: evidence/week2/graded-runs.json, measured: "2026-12-16"}
+limits:
+  - {text: "work on mobile apps (iOS, Android)", terms: [iOS, Android, mobile app, mobile apps]}
+  - {text: "installation on the customer's own servers or without internet", terms: [on-premises, on-prem, on premises, air-gapped, your own servers]}
+  - {text: "security certificates or health-data agreements (SOC 2, ISO 27001, HIPAA)", terms: [SOC 2, ISO 27001, HIPAA, BAA]}
+  - {text: "stacks we have no measured result for; we say so for Go, Java, C#, C++, Ruby, PHP and firmware", terms: [Golang, Java, "C#", "C++", Ruby, PHP, firmware]}
+  - {text: "round-the-clock support or a phone line", terms: [24/7, round-the-clock, phone line]}
+delivery: {channel: factory-v1}
+capacity: one pilot at a time; a pilot takes about a week
+objections:
+  - {asks: "Who reviews the code?", answer: "You do. Nothing counts as delivered until your team accepts the change, and you pay only for accepted changes.", evidence: "owner's terms"}
+  - {asks: "How do you avoid doing things twice?", answer: "Each order carries one key. Asking again with the same key is recognised as the same order, so a retry does not repeat it.", evidence: ev-contract}
+  - {asks: "Who sees our code?", answer: "We have no certificate to show. The pilot needs only the files for the change you choose, and you decide which ones to share.", evidence: "owner's terms"}
+lineage:
+  - {version: 1, by: Kad-19, at: "2026-12-25", why: "first product: the Week 2 delivery harness; the prices are the simulated owner's"}

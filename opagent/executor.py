@@ -1,0 +1,119 @@
+"""One loop runs every agent: load the record, build the context, ask the model, gate each action, act once, trace."""
+import json
+
+from .models import ModelError
+from .tools import DOCS, OUTSIDE, REQUIRED, Unavailable
+
+FORMAT = ('Answer with ONE JSON object and nothing else: {"reason": "<one or two sentences: what you saw and why you act>", '
+          '"actions": [{"tool": "<name>", "args": {...}, "why": "<short>"}], "done": true|false}. '
+          "Set done to false only if you need the result of an `ask` before you can finish. Use only the tools listed.")
+
+
+class Executor:
+    def __init__(self, rt):
+        self.rt, self.s = rt, rt.store
+
+    def system_prompt(self, a):
+        tools = "\n".join(f"- {DOCS[t]}" for t, tier in a["tools"].items() if tier != "never")
+        always = "\n".join("- " + x for x in a.get("always", []))
+        return f"You are the {a['id']} agent. {a['role']}\nYour goal: {a['goal']}\n\n{a['instructions'].strip()}\n\nAlways:\n{always}\n\nTools:\n{tools}\n\n{FORMAT}"
+
+    def check(self, a):
+        def f(o):
+            if not isinstance(o.get("actions"), list):
+                raise ValueError("`actions` must be a list")
+            for x in o["actions"]:
+                if x.get("tool") not in a["tools"]:
+                    raise ValueError(f"unknown tool {x.get('tool')}; allowed: {sorted(a['tools'])}")
+                x["args"] = x.get("args") or {k: v for k, v in x.items() if k not in ("tool", "why", "args")}  # some models leave the wrapper out
+                miss = [k for k in REQUIRED[x["tool"]] if x["args"].get(k) in (None, "")]
+                if miss:
+                    raise ValueError(f"{x['tool']} needs {miss}")
+        return f
+
+    def run(self, agent_id, event):
+        a = self.rt.agents[agent_id]
+        ctx = {"agent": a, "event": event, "lead": event["payload"].get("lead_id"), "now": self.rt.now, "fixes": self.rt.fixes}
+        feedback = ""
+        for turn in range(a["model"]["max_turns"]):
+            sid = f"{event['id']}|{agent_id}|{turn}"
+            step = self.s.step(sid)
+            resumed = bool(step)
+            if not step:
+                text, report = self.rt.context.build(ctx)
+                day = self.rt.now[:10]
+                used = self.s.get("calls:" + agent_id, {}).get(day, 0)
+                if used >= a["model"]["calls_per_day"]:
+                    self.rt.trace(event, agent_id, a["version"], report, text, {}, "daily call limit reached", [{"tool": "(model)", "outcome": "never", "rule": "budget", "result": "stopped at the budget"}])
+                    return "budget"
+                out, meta = self.rt.models.ask_json(a["model"]["chain"], self.system_prompt(a), text + feedback, a["model"]["max_output_tokens"],
+                                                    a["model"].get("temperature", 0.2), self.check(a), self.rt.step_budget_s)
+                self.s.set("calls:" + agent_id, {day: used + 1})
+                meta.update(context=report, prompt=text + feedback)
+                self.s.save_step(sid, event["id"], agent_id, turn, out, meta)
+                self.rt.crash("model", "after_checkpoint")
+                step = self.s.step(sid)
+            out, meta = step["output"], step["meta"]
+            acts = out["actions"]
+            if self.rt.fixes["optout_first"]:
+                acts = sorted(acts, key=lambda x: x["tool"] != "record_opt_out")
+            acts = sorted(acts, key=lambda x: x["tool"] == "hand_off")  # a person is answered before their team is handed over
+            results = [self.perform(a, x, event, f"{turn}.{i}") for i, x in enumerate(acts)]
+            self.rt.trace(event, agent_id, a["version"], meta.get("context"), meta.get("prompt"), meta, out.get("reason", ""), results, resumed)
+            again = [r for r in results if r["outcome"] == "never" and r["rule"] != "kill-switch"
+                     or r["tool"] in ("ask", "request_discount") or (isinstance(r["result"], dict) and r["result"].get("error"))]
+            if self.s.get("stopped"):
+                return "stopped"
+            if not again:
+                return "done"
+            feedback += (f"\n\n# results of your turn {turn + 1}\nYour actions were: " + json.dumps([{"tool": r["tool"], "args": {k: v for k, v in r["args"].items() if not k.startswith("_")}, "outcome": r["outcome"], "why": r["why"], "result": r["result"]} for r in results], ensure_ascii=False)
+                         + "\nActions that succeeded are finished: do not repeat them. Fix or replace what was refused, use the answers, or return an empty actions list.")
+        return "turns"
+
+    def perform(self, a, x, event, pos, approved=False, note=""):
+        tool, args = x["tool"], dict(x["args"])
+        now = self.rt.now
+        if tool == "send_message" and not args.get("lead"):
+            args["lead"] = self.s.get("people", {}).get(args["person"], {}).get("lead")
+        args.setdefault("_agent", a["id"])
+        args["_event"] = event["id"]
+        if a["memory"]["writes"] and tool == "remember" and args["scope"] not in a["memory"]["writes"]:
+            return self._res(tool, args, "never", "agent-record", f"{a['id']} may not write {args['scope']} memory", None)
+        key = self.rt.tools.key(tool, args, event["id"], a["id"])
+        if tool == "place_order" and not self.rt.fixes["order_key_per_team"]:
+            key += f"-{event['id']}-{(self.s.ledger_get(key + '-' + event['id'] + '-1') or {}).get('attempts', 0) + 1}"
+        row = self.s.ledger_get(key) if tool in OUTSIDE else None
+        if row and row["state"] == "done":
+            return self._res(tool, args, "act", "ledger", "already done under this key; not repeated", row["result"], key)
+        if row and self.s.one("select id from messages where ref=? and direction='out'", key):
+            self.s.ledger_done(key, {"status": "sent", "found_after_restart": True})
+            return self._res(tool, args, "act", "ledger", "was sent before the restart; not repeated", {"status": "sent"}, key)
+        d = self.rt.policy.decide(a, tool, args, now, approved, event)
+        if d.outcome == "never":
+            if row:
+                self.s.ledger_done(key, {"refused": d.why}, "refused")
+            return self._res(tool, args, "never", d.rule, d.why, None, key)
+        if d.outcome == "wait":
+            past = self.s.one("select state,note from approvals where id=?", key)
+            if past and past["state"] == "rejected":
+                return self._res(tool, args, "never", "owner-decision", f"the owner already refused this: {past['note']}", None, key)
+            return self._res(tool, args, "wait", d.rule, d.why or "waits for the owner", self.rt.ask_owner(key, a, x | {"args": args}, event, d.why), key)
+        if tool == "record_opt_out" and self.rt.fixes["optout_first"]:
+            self.rt.mark_opt_out(args["person"], args["reason"], event["id"])
+        if tool not in OUTSIDE:
+            return self._res(tool, args, d.outcome, d.rule, d.why, getattr(self.rt.tools, tool)(args, key, now), key)
+        self.s.ledger_intent(key, tool, args, now, event["id"], a["id"], args.get("person"), args.get("lead"))
+        self.rt.crash(tool, "before_call")
+        try:
+            r = getattr(self.rt.tools, tool)(args, key, now)
+        except Unavailable as e:
+            return self._res(tool, args, d.outcome, d.rule, d.why, {"status": "kept for retry", "service": str(e)}, key)
+        self.rt.crash(tool, "after_call")
+        self.s.ledger_done(key, r, "refused" if r.get("error") else "done")
+        if tool == "record_opt_out" and not self.rt.fixes["optout_first"]:
+            self.rt.mark_opt_out(args["person"], args["reason"], event["id"])
+        return self._res(tool, args, d.outcome, d.rule, d.why, r, key)
+
+    @staticmethod
+    def _res(tool, args, outcome, rule, why, result, key=""):
+        return {"tool": tool, "args": args, "outcome": outcome, "rule": rule, "why": why, "result": result, "key": key}

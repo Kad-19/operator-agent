@@ -1,0 +1,9 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Owner record","type":"object","additionalProperties":false,
+"required":["id","version","name","company","reach","goal","approves","voice","lineage"],
+"properties":{"id":{"type":"string"},"version":{"type":"integer"},"name":{"type":"string"},"company":{"type":"string"},
+"reach":{"type":"object","required":["channel"],"properties":{"channel":{"type":"string"},"person":{"type":"string"},"calendar":{"type":"string"}}},
+"goal":{"type":"object","required":["text","measure"],"properties":{"text":{"type":"string"},"measure":{"type":"string"},"target":{"type":"integer"},"weeks":{"type":"integer"}}},
+"approves":{"type":"object","description":"Tool name to tier for this owner; it can only make a tier stricter or looser within what the agent record lists","additionalProperties":{"enum":["act","act_tell","wait","never"]}},
+"stand_in":{"type":"object","properties":{"name":{"type":"string"},"may_approve":{"type":"array","items":{"type":"string"}},"never":{"type":"array","items":{"type":"string"}}}},
+"voice":{"type":"string"},"people":{"type":"array","items":{"type":"object"}},
+"lineage":{"type":"array","minItems":1}}}

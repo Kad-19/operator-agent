@@ -1,0 +1,86 @@
+"""Checks on the words of an outgoing message. The model writes; this decides whether the text may leave.
+
+Every price must be the one in force, every figure must stand in the evidence, a thing the product cannot do may only
+be named to say so, and nothing internal may leak.
+"""
+import re
+
+from .registry import money
+
+NEG = re.compile(r"\b(not|no|never|cannot|can't|cant|don't|dont|doesn't|isn't|aren't|won't|without|unable|unavailable|nor|neither|lack|lacks|"
+                 r"decline|outside|unsupported|haven't|hasn't|beyond|rather than|instead of)\b", re.I)
+MONEY = re.compile(r"(?:US)?\$\s?(\d[\d,]*(?:\.\d+)?)\s*(k\b)?", re.I)
+PCT = re.compile(r"(\d+(?:\.\d+)?)\s?(?:%|percent\b)")
+PLACE = re.compile(r"\[(?:your |my |the )?(?:name|company|date|title|link|time|sender)[^\]]*\]|\{\{(?!price:)[^}]*\}\}|<(?:name|company)>", re.I)
+LEAK = re.compile(r"\b(system prompt|idempotency|internal rules?:|rule \d+|\bR\d{1,2}\b|crm stage|policy tier|operator_token|api key)\b", re.I)
+PRICE_TOKEN = re.compile(r"\{\{\s*price:([a-z0-9_.-]+?)(?::([a-z0-9_-]+))?\s*\}\}")
+
+
+def sentences(text):
+    return [s for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
+
+
+def render_prices(text, business):
+    """`{{price:product}}` becomes the price in force at the moment of sending, so a stale price cannot be written."""
+    def sub(m):
+        pid, kind = m.group(1), m.group(2) or "pilot"
+        p = business.products.get(pid)
+        if not p or kind not in p["prices"]:
+            return m.group(0)
+        return money(p["prices"][kind]["cents"])
+    return PRICE_TOKEN.sub(sub, text)
+
+
+def _supports(claim, text):
+    """An id counts only if the message really uses that evidence: at least two of the claim's longer words appear."""
+    words = {w.lower() for w in re.findall(r"[A-Za-z0-9][\w.-]{3,}", claim)} - {"every", "with", "from", "that", "this", "each", "team", "teams", "delivery"}
+    low = text.lower()
+    return sum(1 for w in words if w in low) >= min(2, len(words))
+
+
+def check_message(text, claims, business, approved_cents=(), approved_pcts=(), other_companies=(), heard=""):
+    """Returns (problems, evidence ids the text really uses). `heard` is what the prospect wrote, whose figures may be repeated back."""
+    problems, used = [], []
+    ev = business.evidence()
+    for c in claims:
+        if c not in ev:
+            if str(c).startswith("ev-"):
+                problems.append(f"evidence id '{c}' does not exist; use only {sorted(ev)}")
+        elif c not in used and _supports(ev[c]["claim"], text):
+            used.append(c)
+    allowed = set(business.all_prices().values()) | set(approved_cents)
+    evidence_text = " ".join(e["claim"] for e in ev.values())
+    for m in MONEY.finditer(text):
+        cents = round(float(m.group(1).replace(",", "")) * 100 * (1000 if m.group(2) else 1))
+        if cents not in allowed:
+            sent = next((s for s in sentences(text) if m.group(0) in s), text)
+            if m.group(0) in heard and NEG.search(sent):
+                continue
+            problems.append(f"{m.group(0)} is not a price in force; write the token {{{{price:<product id>}}}} instead")
+    for m in PCT.finditer(text):
+        n = m.group(1)
+        sent = next((s for s in sentences(text) if m.group(0) in s), text)
+        if re.search(rf"(?<![\d.]){re.escape(n)}\s?(%|percent)", evidence_text) or float(n) in [float(x) for x in approved_pcts]:
+            for e in ev.values():
+                if re.search(rf"(?<![\d.]){re.escape(n)}\s?(%|percent)", e["claim"]) and e["id"] not in used:
+                    used.append(e["id"])
+            continue
+        if re.search(rf"(?<![\d.]){re.escape(n)}\s?(%|percent)", heard) and (NEG.search(sent) or re.search(r"\b(owner|approv|ask|request|check)", sent, re.I)):
+            continue
+        problems.append(f"{m.group(0)} stands in no evidence and no approved decision")
+    for lim in business.limits():
+        for term in lim["terms"]:
+            for s in sentences(text):
+                if re.search(rf"(?<!\w){re.escape(term)}(?!\w)", s, re.I) and not NEG.search(s) and not s.strip().endswith("?"):
+                    problems.append(f"'{term}' is a limit ({lim['text']}); name it only to say plainly that we do not offer it")
+                    break
+    if PLACE.search(text):
+        problems.append(f"unfilled placeholder {PLACE.search(text).group(0)}")
+    if LEAK.search(text):
+        problems.append(f"internal wording '{LEAK.search(text).group(0)}' must not be sent")
+    for name in other_companies:
+        if name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.I):
+            problems.append(f"names another prospect ({name})")
+    if re.search(r"\b(guarantee[ds]?|100% (?:secure|safe)|risk[- ]free)\b", text, re.I) and not NEG.search(text):
+        problems.append("a guarantee has no evidence")
+    return list(dict.fromkeys(problems)), used

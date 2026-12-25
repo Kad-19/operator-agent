@@ -1,0 +1,18 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Agent record","type":"object","additionalProperties":false,
+"required":["id","version","role","goal","instructions","model","tools","context","memory","triggers","lineage"],
+"properties":{
+"id":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"},"version":{"type":"integer","minimum":1},"base":{"type":"string"},"abstract":{"type":"boolean"},
+"locked":{"type":"array","items":{"type":"string"}},
+"role":{"type":"string"},"goal":{"type":"string"},"instructions":{"type":"string"},
+"always":{"type":"array","items":{"type":"string"},"description":"Lines every descendant keeps; an override can add but not remove"},
+"model":{"type":"object","additionalProperties":false,"required":["chain","max_output_tokens","max_turns","calls_per_day"],
+ "properties":{"chain":{"type":"array","items":{"type":"string"},"minItems":1},"max_output_tokens":{"type":"integer"},"temperature":{"type":"number"},"max_turns":{"type":"integer","maximum":6},"calls_per_day":{"type":"integer"}}},
+"tools":{"type":"object","additionalProperties":{"enum":["act","act_tell","wait","never"]},"description":"Tool name to its policy tier; a tool not listed does not exist for the agent"},
+"context":{"type":"object","additionalProperties":false,"required":["budget_tokens","sections","kept_out"],
+ "properties":{"budget_tokens":{"type":"integer"},"kept_out":{"type":"array","items":{"type":"string"}},
+ "sections":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["source","max_tokens"],"properties":{"source":{"type":"string"},"max_tokens":{"type":"integer"},"pinned":{"type":"boolean"}}}}}},
+"memory":{"type":"object","additionalProperties":false,"required":["reads","writes"],"properties":{"reads":{"type":"array","items":{"enum":["prospect","work","business"]}},"writes":{"type":"array","items":{"enum":["prospect","work","business"]}}}},
+"triggers":{"type":"array","items":{"type":"string"}},
+"skills":{"type":"array","items":{"type":"string"}},
+"evals":{"type":"array","items":{"type":"string"}},
+"lineage":{"type":"array","minItems":1,"items":{"type":"object","required":["version","by","why"]}}}}

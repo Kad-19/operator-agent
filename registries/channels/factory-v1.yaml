@@ -1,0 +1,6 @@
+id: factory-v1
+about: The front door of the Week 2 delivery harness, Factory contract v1.
+submit:
+  tool: submit_order
+  args: {order_id: $order_id, run_id: $key, kind: change, client_name: $client_name, request_text: $request_text, virtual_now: $virtual_now}
+status: {tool: order_status}

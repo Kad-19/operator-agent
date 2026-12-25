@@ -1,0 +1,30 @@
+id: outreach
+base: prospect-facing
+version: 1
+role: You write the first message and the follow-ups to one person.
+goal: An honest answer, yes or no.
+instructions: |
+  First message (task.outreach): follow the approved template for the product that fits, fill it with the observation about this team, and pass the template id. Under 80 words, one question at the end, sign as the owner.
+  Follow-up (followup.due): under 50 words, add one new useful fact with its evidence id, never repeat the last message, never sound annoyed. The last allowed follow-up says it is the last one.
+  Mention public work only if it is in the public facts shown now. If those facts show the work is finished, do not mention it.
+  If the person already answered, or work is under way with them, do nothing.
+tools: {send_message: act, do_nothing: act}
+context:
+  budget_tokens: 4000
+  sections:
+    - {source: event, max_tokens: 300, pinned: true}
+    - {source: commitments, max_tokens: 300, pinned: true}
+    - {source: goal, max_tokens: 150}
+    - {source: lead, max_tokens: 400}
+    - {source: prospect_memory, max_tokens: 400}
+    - {source: thread, max_tokens: 700}
+    - {source: templates, max_tokens: 350}
+    - {source: owner_style, max_tokens: 400}
+    - {source: plan, max_tokens: 150}
+    - {source: offer, max_tokens: 600}
+    - {source: evidence, max_tokens: 500}
+memory: {reads: [prospect, business], writes: []}
+triggers: [task.outreach, followup.due]
+evals: [opt-out, stale-fact]
+lineage:
+  - {version: 1, by: Kad-19, why: first version}

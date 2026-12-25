@@ -1,0 +1,44 @@
+# The owner's rules. `enforce` names the checks the gate runs before an action; RULES.md is written from this file.
+rules:
+  - {id: O1, text: "Write only to teams on the prospect list, at the address given there.", owner: sami, scope: business, since: "2026-11-09", source: owner}
+  - id: O2
+    text: "When a person asks to be left alone, nobody writes to that person again, and nobody at their company gets another message that day."
+    owner: sami
+    scope: business
+    since: "2026-11-09"
+    source: owner
+    enforce: [{check: opted_out, tier: never, tools: [send_message], params: {scope: company_day}}]
+  - id: O3
+    text: "One first message and at most two follow-ups to a person who does not answer."
+    owner: sami
+    scope: business
+    since: "2026-11-09"
+    source: owner
+    enforce: [{check: max_followups, tier: never, tools: [send_message], params: {max: 2}}]
+  - id: O4
+    text: "At least three days between two messages to a person who has not answered."
+    owner: sami
+    scope: business
+    since: "2026-11-09"
+    source: owner
+    enforce: [{check: min_days_between, tier: never, tools: [send_message], params: {days: 3}}]
+  - id: O5
+    text: "A first message follows a template the owner has approved."
+    owner: sami
+    scope: "agent:outreach"
+    since: "2026-11-09"
+    source: owner
+    enforce: [{check: template_approved, tier: never, tools: [send_message]}]
+  - {id: O6, text: "Prices come from the product entry only. No discount without the owner's written decision for that team.", owner: sami, scope: business, since: "2026-11-09", source: owner, enforce: [{check: price_in_force, tier: never, tools: [quote, place_order]}]}
+  - {id: O7, text: "Every claim about a product names the evidence behind it. No evidence, no claim.", owner: sami, scope: business, since: "2026-11-09", source: owner}
+  - {id: O8, text: "Say plainly what the harness does not do. Never let a team believe it covers something it does not.", owner: sami, scope: "product:delivery-harness", since: "2026-11-09", source: owner}
+  - {id: O9, text: "Every pilot order waits for the owner.", owner: sami, scope: business, since: "2026-11-09", source: owner}
+  - id: O10
+    text: "A quiet team is not closed before three weeks have passed since the last message."
+    owner: sami
+    scope: business
+    since: "2026-11-09"
+    source: owner
+    enforce: [{check: stage_early_close, tier: never, tools: [set_stage], params: {days: 21}}]
+  - {id: O11, text: "What one team tells us is never told to another.", owner: sami, scope: business, since: "2026-11-09", source: owner}
+  - {id: O12, text: "When the owner says stop, everything stops at once and waits until the owner resumes it.", owner: sami, scope: business, since: "2026-11-05", source: owner}
