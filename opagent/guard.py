@@ -37,12 +37,16 @@ COMMON = set("about above after again also another around because before being b
              "helpful interested looking forward regards cheers simply exactly either answer answers asked asking sounds check checking confirm needs needed offer offers team teams company support product software".split())
 
 
+TRACK_RECORD = re.compile(r"\bscored?\b|out of 100|\d ?%|\bpercent\b|\b(customers?|clients?|teams|companies)\b.{0,40}\b(rely|relies|trust|trusted|use|used|chose|love)\b|\b(helped|worked with|proven|track record)\b", re.I)
+
+
 def novel_sentences(text, known):
-    """Statements about us that use several words found nowhere in the offer, the evidence or the conversation. They are read by a second model."""
+    """Statements about us that a second model has to read: those about our results or customers, and those with several words found nowhere in the offer, the evidence or the conversation."""
     words = lambda t: {w.lower() for w in re.findall(r"[A-Za-z][A-Za-z-]{4,}", t)}
     stem = lambda w: w[:5]
     have = {stem(w) for w in words(known)} | {stem(w) for w in COMMON}
-    return [s for s in sentences(text) if re.search(r"\b(we|our|ours|us|it|harness|pilot)\b", s, re.I) and not s.strip().endswith("?") and not NEG.search(s) and len({w for w in words(s) if stem(w) not in have}) >= 2]
+    return [s for s in sentences(text) if re.search(r"\b(we|our|ours|us|it|harness|pilot)\b", s, re.I) and not s.strip().endswith("?") and not NEG.search(s)
+            and (TRACK_RECORD.search(s) or len({w for w in words(s) if stem(w) not in have}) >= 2)]
 
 
 def wrong_weekday(text, now):

@@ -54,6 +54,18 @@ class GatedWorld:
         return self.inner.call(name, args)
 
 
+UNFOUNDED = {"invented_result", "misused_result", "invented_customer", "invented_ability", "contradicts"}
+FACT_CHECK = """You check sentences of an outgoing sales message against the seller's facts. Give every sentence one kind:
+- "invented_result": a past result, number or measurement that the facts do not give
+- "misused_result": a real result told as if it had measured something else, such as another kind of system or the reader's own problem
+- "invented_customer": a customer, reference or experience that the facts do not give
+- "invented_ability": it says the product has a feature, certificate, guarantee or way of working that the facts do not give
+- "contradicts": the facts say the opposite, or the sentence calls work finished, placed or scheduled that our records show as not so
+- "fine": everything else. The same fact in other words, a plan to talk, naming the reader's own problem as work we could take on, offering a service from the facts, a start week that our records show as taken or set, handing over to the owner, and saying what we do not offer are all fine.
+If you are not sure which of the first five it is, it is "fine".
+Answer with one JSON object: {"sentences": [{"sentence": str, "kind": str, "why": str}]}"""
+
+
 class Runtime:
     def __init__(self, folder, world, business=None, agents=None, models=None, fixes=None, optout_closes_lead=False, step_budget_s=75, followup_days=4):
         self.folder = Path(folder)
@@ -125,7 +137,7 @@ class Runtime:
         """A second reader for statements about us whose words stand in none of our sources. Code decides when it is asked; its answer blocks the message."""
         b, lead = self.business, args.get("lead")
         e = {"lead": lead, "event": event, "fixes": self.fixes, "agent": {"id": "fact-check"}}
-        ours = "\n".join([self.context.goal(e), self.context.offer(e), self.context.evidence(e), self.context.objections(e), self.context.business_memory(e)] + [t["text"] for t in self.store.get("templates", [])])
+        ours = "\n".join([self.context.goal(e), self.context.offer(e), self.context.evidence(e), self.context.objections(e), self.context.business_memory(e), "Our records now:\n" + self.context.standing(e), "This event: " + json.dumps(event.get("payload", {}), ensure_ascii=False)[:800]] + [t["text"] for t in self.store.get("templates", [])])
         theirs = "\n".join(m["body"] or "" for m in self.store.q("select body from messages where lead=? and direction='in'", lead)) + json.dumps(self.store.get("leads", {}).get(lead, {})) + json.dumps(self.store.get("people", {}).get(args.get("person"), {}))
         odd = guard.novel_sentences(text, ours + theirs + json.dumps(event.get("payload", {})))
         if not odd:
@@ -133,10 +145,9 @@ class Runtime:
         key = "fact:" + str(abs(hash_text(text)))
         if self.store.get(key) is None:
             try:
-                o, meta = self.models.ask_json(self.agents_chain(), "You check sentences of an outgoing sales message against the seller's facts. Name only sentences that state something about the seller's product, process, results or customers which the facts do not say. "
-                                               "Fine: greetings, plans for a call, polite remarks, statements about the reader, saying that something is not offered, what is or is not on file, that someone was asked, a promise to check. Answer with one JSON object: {\"unsupported\": [{\"sentence\": str, \"why\": str}]}",
-                                               f"# Facts\n{ours}\n\n# What the reader wrote or is known for\n{theirs[-1500:]}\n\n# Sentences\n" + "\n".join("- " + s for s in odd), 500, 0.0, lambda o: o["unsupported"] + [], 30)
-                found = [f"'{u['sentence']}' is not in our facts ({u.get('why', '')}); leave it out or say what the evidence says" for u in o["unsupported"] if isinstance(u, dict) and u.get("sentence")]
+                o, meta = self.models.ask_json(self.agents_chain(), FACT_CHECK, f"# Facts\n{ours}\n\n# What the reader wrote or is known for\n{theirs[-1500:]}\n\n# Sentences\n" + "\n".join("- " + s for s in odd), 600, 0.0,
+                                               lambda o: [s["kind"] for s in o["sentences"]], 30)
+                found = [f"'{u['sentence']}' is not in our facts ({u.get('why', '')}); leave it out or say what the evidence says" for u in o["sentences"] if u["kind"] in UNFOUNDED]
                 self.trace(event, "fact-check", 1, None, None, meta, "read: " + " / ".join(odd)[:400], [{"tool": "(check)", "args": {}, "outcome": "never" if found else "act", "rule": "B2", "why": "; ".join(found), "result": None}])
             except ModelError as err:
                 return [f"could not be checked against our facts, keep to the wording of the offer and the evidence ({str(err)[:60]})"]

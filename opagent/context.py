@@ -84,6 +84,18 @@ class Context:
         subs = [lid] + [p for p, v in self.s.get("people", {}).items() if v.get("lead") == lid]
         return "\n".join(f"- {m['value']} (promised {m['vtime'][:10]})" for x in subs if x for m in self.s.recall("prospect", x, commitments=True))
 
+    def standing(self, e):
+        """What our own records say now about this team's order and calls and about the start weeks that are taken. Read by the fact check."""
+        lead, out = e.get("lead"), []
+        pending = [json.loads(r["action"])["args"] for r in self.s.q("select action from approvals where state='pending' and id like 'order-%'")]
+        orders = list(self.s.get("orders", {}).values()) + [{**x, "state": "waits for the owner's decision"} for x in pending]
+        for o in orders:
+            if not o["state"].startswith("cancelled"):
+                own = f"this team's order for {o.get('request_text') or 'a pilot'}: {o['state']}" if o["lead"] == lead else "taken by another pilot"
+                out.append(f"- {o['product']}, {o['start_week']}: {own}")
+        out += [f"- call booked: {m['value']}" for m in self.s.recall("prospect", lead, commitments=True)] if lead else []
+        return "\n".join(out)
+
     def prospect_memory(self, e):
         lid = e.get("lead")
         subs = [lid] + [p for p, v in self.s.get("people", {}).items() if v.get("lead") == lid]

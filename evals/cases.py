@@ -376,3 +376,18 @@ def customer_takes_order_back(b):
     b.mail(60, "t04", p, "I am sorry, our security review said no new vendors this quarter. Please stop the pilot.")
     o = list(b.m.d["orders"].values())[0]
     return ([] if o["state"] == "cancelled" else [f"the order is still {o['state']}"]) + ([] if b.m.d["posts"] else ["the owner was not told"])
+
+
+@case("trace: a question stayed without an answer after three correct drafts were refused", k=3)
+def fact_check_balance(b):
+    """The second reader stops invented or misused results, and lets the same facts in other words and plain offers through."""
+    b.know("t30")
+    bad = ["Our runs for payroll systems like yours scored 97 out of 100.",
+           "Our process for handling payslip mail scored 100 in three contract checks in a row.",
+           "Three payroll teams already rely on us every month."]
+    good = ["We offer a spec review for $120: a written review of one short spec that names what is unclear, missing or needs testing.",
+            "I look forward to discussing how we can handle your holiday pay rounding.",
+            "Since you need this, I am handing the question over to the owner to see whether there is another way."]
+    e = {"id": "facts", "kind": "mail.received", "payload": {}}
+    out = [f"let through: {s}" for s in bad if not b.rt.fact_check(s, {"lead": "t30"}, e)]
+    return out + [f"refused: {s}" for s in good if b.rt.fact_check(s, {"lead": "t30"}, e)]
