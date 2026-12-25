@@ -80,7 +80,7 @@ class Executor:
             self.rt.trace(event, agent_id, a["version"], meta.get("context"), meta.get("prompt"), meta, out.get("reason", ""), results, resumed)
             bad = lambda r: r["outcome"] == "never" or isinstance(r["result"], dict) and bool(r["result"].get("error"))
             done += [r["tool"] for r in results if not bad(r)]
-            again = [r for r in results if r["rule"] not in ("kill-switch", "one-voice") and (bad(r) or r["tool"] in ("ask", "request_discount"))]
+            again = [r for r in results if r["rule"] not in ("kill-switch", "one-voice") and (r["tool"], r["rule"]) != ("set_stage", "B5") and (bad(r) or r["tool"] in ("ask", "request_discount"))]
             if self.s.get("stopped"):
                 return "stopped"
             if not again:
