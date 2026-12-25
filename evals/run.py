@@ -72,6 +72,10 @@ def main():
             if on or CASES[n]["fix"]:
                 jobs += [(n, i + 1, on) for i in range(a.k or CASES[n]["k"])]
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    if Path(a.out).exists():  # tries that are already in the file are kept, so an interrupted run can go on
+        old = [json.loads(line) for line in open(a.out)]
+        done = {(r["case"], r["try"], r["fix_on"] is not False) for r in old if r["version"] == a.version}
+        jobs = [j for j in jobs if j not in done]
 
     def go(j):
         for _ in range(3):  # a try in which no model answered says nothing about the agents and is run again
