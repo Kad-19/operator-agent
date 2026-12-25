@@ -128,7 +128,9 @@ class Runtime:
     def decided(self, payload, event):
         """The owner's decision. It runs the exact action that was asked for, through the gate again, once."""
         row = self.store.one("select * from approvals where external_id=? or id=?", payload.get("approval_id"), payload.get("subject"))
-        if not row or row["state"] not in ("pending",):
+        if row and row["state"] == "pending":
+            self.store.set("decision:" + row["id"], event["id"])
+        elif not row or self.store.get("decision:" + row["id"]) != event["id"]:  # the same event comes back only after a crash; then it is finished here
             return self.trace(event, "runtime", 0, None, None, {}, "decision already applied, or not ours", [])
         ok = bool(payload.get("approved"))
         x = json.loads(row["action"])

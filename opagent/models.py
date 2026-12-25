@@ -53,6 +53,18 @@ class Models:
         return d["choices"][0]["message"].get("content") or "", u.get("prompt_tokens", 0), max(u.get("completion_tokens", 0), u.get("total_tokens", 0) - u.get("prompt_tokens", 0))
 
     def ask_json(self, chain, system, user, max_tokens=1200, temperature=0.2, check=None, budget_s=75):
+        """Goes through the chain; if every model is only busy, waits and goes through it once or twice more within the time budget."""
+        end = time.time() + budget_s
+        while True:
+            try:
+                return self._chain(chain, system, user, max_tokens, temperature, check, end - time.time())
+            except ModelError as e:
+                busy = max(5, min(self.cool.get(n, 0) for n in chain) - time.time()) + 1
+                if self.stopped() or "bad answer" in str(e) or time.time() + busy > end - 10:
+                    raise
+                time.sleep(busy)
+
+    def _chain(self, chain, system, user, max_tokens, temperature, check, budget_s):
         """Returns (object, meta). Tries each model in the chain; a bad answer is retried once with the error shown."""
         errors, tin, tout, cost, calls, t0 = [], 0, 0, 0.0, 0, time.time()
         for name in chain:

@@ -53,10 +53,18 @@ def main():
     ap.add_argument("--k", type=int)
     ap.add_argument("--fixes", choices=["on", "off", "both"], default="on")
     ap.add_argument("--agents")
+    ap.add_argument("--chain", help="use these models only, for example qwen")
+    ap.add_argument("--rpm", type=int, help="fewer calls per minute, when two runs share a key")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--keep", help="folder for the traces of each try")
     a = ap.parse_args()
     agents, models, lock = load_agents(a.agents), Models(), threading.Lock()
+    if a.rpm:
+        for c in models.cfg.values():
+            c["rpm"] = min(c["rpm"], a.rpm)
+    if a.chain:
+        for x in agents.values():
+            x["model"]["chain"] = a.chain.split(",")
     names = a.only.split(",") if a.only else [n for n in CASES if n not in a.skip.split(",")]
     jobs = []
     for n in names:
@@ -66,7 +74,11 @@ def main():
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
 
     def go(j):
-        r = one(j[0], j[1], a.version, agents, models, j[2], a.keep)
+        for _ in range(3):  # a try in which no model answered says nothing about the agents and is run again
+            r = one(j[0], j[1], a.version, agents, models, j[2], a.keep)
+            if not r["model_unavailable"] or j[0] in ("waiting-then-gone",):
+                break
+            time.sleep(20)
         with lock, open(a.out, "a") as f:
             f.write(json.dumps(r) + "\n")
         print("PASS" if r["pass"] else "FAIL", j, r["problems"], r["seconds"], r["models"], flush=True)

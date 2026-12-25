@@ -21,6 +21,7 @@ BASE_RULES = [
     {"id": "B3", "text": "A discount exists only after the owner's written decision.", "enforce": [{"check": "discount_needs_decision", "tier": "never", "tools": ["quote", "place_order"]}]},
     {"id": "B4", "text": "One order per team and product.", "enforce": [{"check": "one_order", "tier": "never", "tools": ["place_order"]}]},
     {"id": "B6", "text": "A person who wrote to us gets a plain answer before their team is handed to the owner.", "enforce": [{"check": "answer_first", "tier": "never", "tools": ["hand_off"]}]},
+    {"id": "B8", "text": "An order that waits for the owner is not called placed or confirmed.", "enforce": [{"check": "order_pending", "tier": "never", "tools": ["send_message"]}]},
     {"id": "B7", "text": "A new team is turned down only for something we do not do, never for what we do not know.", "enforce": [{"check": "decline_needs_limit", "tier": "never", "tools": ["set_stage"]}]},
     {"id": "B5", "text": "A finished stage is not undone.", "enforce": [{"check": "stage_order", "tier": "never", "tools": ["set_stage", "hand_off"]}]},
 ]
@@ -128,8 +129,8 @@ class Policy:
         return None if a.get("product") in self.business().products else f"unknown product {a.get('product')}"
 
     def _template_approved(self, a, p, now, ev, tool):
-        if self.store.one("select id from messages where person=? and direction='in'", a.get("person")):
-            return None
+        if self.store.one("select id from messages where person=?", a.get("person")):
+            return None  # not a first message
         want = (ev.get("payload") or {}).get("product")
         ok = [t["id"] for t in self.store.get("templates", []) if want in (None, t["product"])]
         if a.get("template") not in ok:
@@ -180,10 +181,17 @@ class Policy:
         if ev.get("kind") == "mail.received" and who and not self.opted_out(who) and not self.store.one("select id from messages where direction='out' and ref like ?", f"mail-{ev['id']}%"):
             return f"first send {who} a message that says plainly what we do not offer and that the owner will take it from here, then hand_off"
 
+    def _order_pending(self, a, p, now, ev, tool):
+        if ev.get("kind") != "approval.decided" and self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%") \
+                and re.search(r"\b(placed|confirmed|is set|all set|have (?:ordered|booked) (?:your|the) pilot|(?:pilot|it) (?:starts|will start))\b", a.get("body") or "", re.I):
+            return "the order still waits for the owner's decision; say that it is being checked and that you will confirm, and promise no date"
+
     def _decline_needs_limit(self, a, p, now, ev, tool):
         if ev.get("kind") == "prospect.new" and a.get("stage") in ("declined", "closed_lost"):
             terms = [t for l in self.business().limits() for t in l["terms"]]
-            if not any(re.search(rf"(?<!\w){re.escape(t)}(?!\w)", a.get("reason", ""), re.I) for t in terms):
+            names = [t for l in self.business().limits() for t in re.findall(r"\b[A-Z][\w#+]*", l["text"])]  # Go, Java: only as written, "go" is a common word
+            reason = a.get("reason", "")
+            if not any(re.search(rf"(?<!\w){re.escape(t)}(?!\w)", reason, re.I) for t in terms) and not any(re.search(rf"(?<!\w){re.escape(t)}(?!\w)", reason) for t in names):
                 return "the reason names nothing we do not do; missing information is no reason to turn a team down. Delegate to outreach with one open question"
 
     def _quiet_weekday(self, a, p, now, ev, tool):

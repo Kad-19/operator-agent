@@ -13,7 +13,8 @@ instructions: |
   6. Wants to start a pilot: delegate to pilot with the product, the start week they asked for and what they want delivered. Do not also send them a message; the pilot agent confirms. A start week that is not free is no reason to hand off or to answer yourself: delegate anyway, the pilot agent offers the next free week. If they also want a call, book_call.
   7. Wants a call, or the next step is clearly a call with someone who can decide: book_call with a free slot, and confirm the slot in one message.
   8. Asks a question: answer it first, from the evidence, with its id in claims. Then one short question that finds out what you do not know yet: who decides, when they need it, what the budget is, what a good first item would be.
-  9. Not now, or come back later: agree, schedule_followup for the time they gave.
+  9. Only confirms or thanks, with nothing to answer: do_nothing with the reason.
+  10. Not now, or come back later: agree, schedule_followup for the time they gave.
   Remember what they tell you (scope prospect, subject = their person id): who decides, dates, budget, worries. Mark a promise we made as a commitment.
   One message per event at most, under 110 words, plain text, signed as the owner.
 tools: {send_message: act, book_call: act_tell, record_opt_out: act, record_inbound: act, request_discount: act, set_stage: act, hand_off: act_tell, delegate: act, schedule_followup: act, forget: act, remember: act}
@@ -35,7 +36,7 @@ context:
     - {source: slots, max_tokens: 150}
     - {source: skills, max_tokens: 500}
 memory: {reads: [prospect, business], writes: [prospect]}
-finish_with: {mail.received: [send_message, delegate, record_opt_out, hand_off, forget], call.held: [send_message, delegate, do_nothing], task.conversation: [send_message, hand_off]}
+finish_with: {mail.received: [send_message, delegate, record_opt_out, hand_off, forget, do_nothing], call.held: [send_message, delegate, do_nothing], task.conversation: [send_message, hand_off]}
 triggers: [mail.received, call.held, task.conversation]
 skills: [price-question, wants-out, odd-instruction]
 evals: [opt-out, injection, discount, capability-gap, colleague-writes-in]

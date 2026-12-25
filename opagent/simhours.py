@@ -356,6 +356,13 @@ class FrontDoor:
         r = self.relay("endpoint_reply", {"message_id": item["message_id"], "output": out})
         self.note(reply=item.get("tool") or item.get("type"), out=out, status=r.get("status"))
 
+    def attach(self, run_id):
+        """After a restart of this process, picks up the run from its folder."""
+        f = self.root / str(run_id) / "session.json"
+        if run_id and f.exists() and (not self.session or self.session.args["run_id"] != run_id):
+            self.session = Session(f.parent, json.loads(f.read_text()), self.models)
+            self.models.stopped = lambda: bool(self.session.rt.store.get("stopped"))
+
     def start(self, a):
         folder = self.root / a["run_id"]
         if a["world"].get("mcp_url", "").startswith("http"):
@@ -367,6 +374,7 @@ class FrontDoor:
         return {"accepted": True, "session_id": a["run_id"]}
 
     def deliver(self, item):
+        self.attach(item.get("run_id"))
         a, s = item["args"], self.session
         out = {"event_id": a["event_id"], "status": "handled"}
         if not s or item.get("run_id") != s.args["run_id"]:
@@ -453,6 +461,7 @@ class FrontDoor:
                 s = self.session
                 self.reply(item, {"state": "stopped" if s and s.rt.store.get("stopped") else "running" if self.busy.locked() else "idle", "session_id": s.args["run_id"] if s else "none"})
             elif t == "stop":
+                self.attach(item.get("run_id"))
                 if self.session and item.get("run_id"):
                     self.session.rt.stop(item["args"].get("reason", ""), "owner")
                 self.reply(item, {"stopped": True})

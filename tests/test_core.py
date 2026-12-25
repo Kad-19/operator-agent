@@ -158,4 +158,24 @@ def test_team_is_not_declined_for_missing_facts(world):
     rt, _ = world()
     e = {"id": "n", "kind": "prospect.new", "payload": {}}
     go = lambda why: rt.executor.perform(rt.agents["research"], {"tool": "set_stage", "args": {"lead": "t05", "stage": "declined", "reason": why}}, e, "0")["outcome"]
-    assert go("No public facts available") == "never" and go("They build an iOS app") == "act"
+    assert go("No public facts available") == "never" and go("They build an iOS app") == "act" and go("Their stack is Go") == "act"
+
+
+def test_waiting_order_is_not_called_placed(world):
+    order = ("place_order", {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "request_text": "time zone"})
+    say = lambda t: ("send_message", {"person": "petra", "subject": "Re", "body": t})
+    rt, m = world(act(say("I have placed your order."), order), act(say("I am checking the start and will confirm.")))
+    rt.deliver("p", "task.pilot", {"lead_id": "t05", "person": "petra"}, START)
+    assert [x["body"] for x in m.d["sent"]] == ["I am checking the start and will confirm."]
+
+
+def test_decision_is_finished_after_a_crash_in_the_middle(world):
+    order = ("place_order", {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "request_text": "time zone"})
+    rt, m = world(act(order), act(("send_message", {"person": "petra", "subject": "Re", "body": "Your pilot is confirmed."})))
+    rt.deliver("p", "task.pilot", {"lead_id": "t05", "person": "petra"}, START)
+    e = next(x for x in m.d["queue"] if x[2] == "approval.decided")
+    rt.store.set("crash_plan", [{"tool": "place_order", "point": "after_call", "n": 1, "raise": True}])
+    with pytest.raises(KeyboardInterrupt):
+        rt.deliver(e[4], e[2], e[3], START)
+    rt.drain()
+    assert len(m.d["orders"]) == 1 and len(m.d["sent"]) == 1
