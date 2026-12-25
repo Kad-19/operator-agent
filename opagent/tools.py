@@ -95,7 +95,7 @@ class Tools:
 
     def book_call(self, a, key, now):
         slots = self.free_slots()
-        a["slot"] = str(a["slot"]).split(" ")[0]
+        a["slot"] = next((s for s in slots if str(a["slot"]).startswith(s)), a["slot"])
         if a["slot"] not in slots:
             return {"error": f"slot not free; free: {slots}"}
         who = f"{a['person']},{self.rt.business.owner['reach'].get('person', self.rt.business.owner['id'])}"

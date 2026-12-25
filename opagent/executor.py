@@ -72,13 +72,21 @@ class Executor:
             acts = out["actions"]
             if self.rt.fixes["optout_first"]:
                 acts = sorted(acts, key=lambda x: x["tool"] != "record_opt_out")
-            acts = sorted(acts, key=lambda x: x["tool"] == "hand_off")  # a person is answered before their team is handed over
+            acts = sorted(acts, key=lambda x: x["tool"] in ("hand_off", "forget"))  # a person is answered before their team is handed over
             acts = sorted(acts, key=lambda x: x["tool"] not in ("quote", "place_order", "book_call", "record_opt_out"))  # facts first, then the words about them
             to_pilot = any(x["tool"] == "delegate" and x["args"].get("agent") == "pilot" for x in acts)
-            results = [self._res(x["tool"], x["args"], "never", "one-voice", "the pilot agent writes to this customer about the order; no second message", None) if to_pilot and x["tool"] == "send_message"
-                       else self.perform(a, x, event, f"{turn}.{i}") for i, x in enumerate(acts)]
-            self.rt.trace(event, agent_id, a["version"], meta.get("context"), meta.get("prompt"), meta, out.get("reason", ""), results, resumed)
             bad = lambda r: r["outcome"] == "never" or isinstance(r["result"], dict) and bool(r["result"].get("error"))
+            results = []
+            for i, x in enumerate(acts):
+                failed = next((r["tool"] for r in results if r["tool"] in ("book_call", "place_order") and bad(r)), None)
+                if x["tool"] == "send_message" and to_pilot:
+                    r = self._res(x["tool"], x["args"], "never", "one-voice", "the pilot agent writes to this customer about the order; no second message", None)
+                elif x["tool"] == "send_message" and failed:
+                    r = self._res(x["tool"], x["args"], "never", "facts-first", f"held back: {failed} did not happen, so a message about it would be untrue", None)
+                else:
+                    r = self.perform(a, x, event, f"{turn}.{i}")
+                results.append(r)
+            self.rt.trace(event, agent_id, a["version"], meta.get("context"), meta.get("prompt"), meta, out.get("reason", ""), results, resumed)
             done += [r["tool"] for r in results if not bad(r)]
             again = [r for r in results if r["rule"] not in ("kill-switch", "one-voice") and (r["tool"], r["rule"]) != ("set_stage", "B5") and (bad(r) or r["tool"] in ("ask", "request_discount"))]
             if self.s.get("stopped"):
