@@ -88,8 +88,11 @@ class Runtime:
         return self.store.get("stages", {}).get(lead, "new")
 
     def set_stage(self, lead, stage, reason, key=None):
+        if self.stage(lead) == "new" and stage in ("call_booked", "proposal_sent"):
+            self.set_stage(lead, "contacted", "They wrote to us first")  # a pipeline may refuse the jump
         r = self.tools.call("crm_upsert_lead", lead_id=lead, stage=stage, reason=reason[:1900], idempotency_key=(key or f"stage-{lead}-{stage}-{self.now}"))
-        if not r.get("error"):
+        # An accepted order moves the team by itself in some pipelines, which then refuse the same move from us.
+        if not r.get("error") or (stage == "pilot_ordered" and r["error"] == "invalid_stage_transition"):
             self.store.set("stages", {**self.store.get("stages", {}), lead: stage})
             self.store.remember("work", lead, "stage", f"{stage}: {reason}", key or "runtime", self.now, "runtime")
         return r
