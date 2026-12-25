@@ -218,7 +218,8 @@ class Policy:
 
     def _quiet_weekday(self, a, p, now, ev, tool):
         d = datetime.fromisoformat(now.replace("Z", "+00:00")).strftime("%A")
-        if d in p["days"] and not self._heard_since(a.get("person"), ""):
+        last_in, ours = self._since_reply(a.get("person"))
+        if d in p["days"] and (not last_in or ours):  # not an answer to something they wrote
             return f"no first messages on {d}"
 
     def _max_discount(self, a, p, now, ev, tool):
