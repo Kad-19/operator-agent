@@ -223,3 +223,15 @@ def test_quiet_friday_stops_follow_ups_but_not_answers(world):
     assert go()["outcome"] == "never"
     rt.store.x("insert into messages(lead,person,direction,subject,body,vtime,ref) values('t05','petra','in','','Hi',?,'m')", rt.now)
     assert go()["outcome"] == "act"
+
+
+def test_rules_that_nobody_said_are_dropped():
+    from opagent.simhours import grounded
+    said = "Nadia: pilots CANNOT start in the last week (week-4). Benito: ANY discount above 0% requires explicit written approval."
+    week = lambda w: [{"check": "start_week", "tools": ["place_order"], "tier": "never", "params": {"blocked": [w], "why": "x"}}]
+    cut = [{"check": "max_discount", "tools": ["request_discount"], "tier": "never", "params": {"pct": 0, "why": "x"}}]
+    r = grounded([{"text": "a", "quote": "pilots cannot start in the last week (week-4)", "enforce": week("week-4")},
+                  {"text": "b", "quote": "no pilot in week-3", "enforce": week("week-3")},
+                  {"text": "c", "quote": "pilots CANNOT start in the last week", "enforce": week("week-3")},
+                  {"text": "d", "quote": "any discount above 0% requires explicit written approval", "enforce": cut}], said)
+    assert [(x["text"], len(x["enforce"])) for x in r] == [("a", 1), ("c", 0), ("d", 0)]

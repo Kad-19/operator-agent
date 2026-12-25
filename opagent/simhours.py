@@ -138,10 +138,30 @@ def pages_to_business(pages, view, channels, models, trace):
     return Business(owner, products, rules, [channel]), [p for p in personas if p not in owner_side]
 
 
+def grounded(rules, texts):
+    """Keeps a rule only if the words it rests on were really said, and a check only if its weeks or percentage stand in those words."""
+    flat = lambda t: " ".join(re.findall(r"[a-z0-9$%]+", str(t).lower()))
+    said, kept = flat(texts), []
+    for r in rules:
+        quote = flat(r.get("quote") or "")
+        if len(quote) < 8 or quote not in said:
+            continue
+        checks = []
+        for e in r.get("enforce") or []:
+            weeks = e["params"].get("blocked", []) + e["params"].get("allowed", [])
+            if e["check"] == "start_week" and not all(flat(w) in quote or w.split("-")[1] in quote.split() for w in weeks):
+                continue
+            if e["check"] == "max_discount" and (re.search(r"approv|permission|written|sign", quote) or not (str(e["params"]["pct"]) in re.findall(r"\d+", quote) or e["params"]["pct"] == 0)):
+                continue  # "needs approval" is no upper limit: the request has to reach the owner
+            checks.append(e)
+        kept.append({**r, "enforce": checks})
+    return kept
+
+
 def compile_rules(texts, source, now, models, trace, leads=(), people=()):
     """Turns spoken or written rules into entries the gate can enforce. What fits no check stays as text every agent reads."""
-    schema = ('{"rules": [{"text": "<the rule in one sentence, with its numbers>", "topic": "<short-slug>", "enforce": [{"check": "start_week", "tools": ["place_order"], "tier": "never", "params": {"blocked": ["week-3"], "why": str}} '
-              '| {"check": "start_week", "tools": ["place_order"], "tier": "never", "params": {"allowed": ["week-2"], "why": str}} | {"check": "text_match", "tools": ["send_message","publish_post"], "tier": "never", "params": {"terms": [str], "unless_negated": true, "why": str}} '
+    schema = ('{"rules": [{"text": "<the rule in one sentence, with its numbers>", "quote": "<the exact words it rests on, copied>", "topic": "<short-slug>", "enforce": [{"check": "start_week", "tools": ["place_order"], "tier": "never", "params": {"blocked": ["week-<number>"], "why": str}} '
+              '| {"check": "start_week", "tools": ["place_order"], "tier": "never", "params": {"allowed": ["week-<number>"], "why": str}} | {"check": "text_match", "tools": ["send_message","publish_post"], "tier": "never", "params": {"terms": [str], "unless_negated": true, "why": str}} '
               '| {"check": "max_discount", "tools": ["request_discount"], "tier": "never", "params": {"pct": int, "why": str}} | {"check": "no_contact", "tools": ["send_message"], "tier": "never", "params": {"ids": [str], "why": str}}]}]}')
 
     def check(o):
@@ -155,8 +175,10 @@ def compile_rules(texts, source, now, models, trace, leads=(), people=()):
 
     o, meta = models.ask_json(["flash-lite", "flash-lite-3.1", "qwen"],
         "You turn what an owner's staff said into rules for a sales system. Keep only real rules and constraints: limits, conditions, who decides, dates. Skip small talk, refusals to answer, and anything said only about how to test. "
-        "One entry per rule; merge repeats. Add `enforce` only when a check states exactly what was said; when in doubt leave it out. A rule that allows something under a condition is not a block. Answer with one JSON object: " + schema,
+        "One entry per rule; merge repeats. Add `enforce` only when a check states exactly what was said; when in doubt leave it out. A rule that allows something under a condition is not a block, and a discount that needs approval is no max_discount. Never add a rule that nobody said; an empty list is a good answer. Answer with one JSON object: " + schema,
         f"Lead ids: {list(leads)}. Person ids: {list(people)}.\n\n{texts}", 2000, 0.0, check, 40)
+    o["dropped"] = [r["text"] for r in o["rules"] if r["text"] not in {k["text"] for k in grounded(o["rules"], texts)}]
+    o["rules"] = grounded(o["rules"], texts)
     trace("intake", meta, "answers became rules", o)
     return [{"id": f"H-{r.get('topic') or i}"[:60], "text": r["text"], "owner": "owner", "scope": "business", "since": now, "source": source, "enforce": r.get("enforce") or []} for i, r in enumerate(o["rules"])]
 
