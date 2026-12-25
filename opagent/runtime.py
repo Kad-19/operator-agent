@@ -6,13 +6,14 @@ import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from . import guard
 from .context import Context
 from .executor import Executor
 from .models import ModelError, Models
 from .policy import Policy, days
 from .registry import Business, load_agents
 from .store import Store
-from .tools import Tools, Unavailable
+from .tools import Tools, Unavailable, hash_text
 
 OPT_OUT = re.compile(r"\b(unsubscribe|opt(?:ing)? (?:me |us )?out|leave (?:me|us) alone|(?:stop|quit) (?:e-?mailing|writing|contacting|messaging)|"
                      r"remove (?:me|us) from|take me off|(?:do not|don't|never) (?:contact|e-?mail|write to|message) (?:me|us)|no (?:more|further) (?:e-?mails?|messages?|contact))\b", re.I)
@@ -66,6 +67,7 @@ class Runtime:
         self.world = GatedWorld(world, self)
         self.models = models or Models(stopped=lambda: bool(self.store.get("stopped")))
         self.policy = Policy(self.store, lambda: self.business, self.fixes)
+        self.policy.fact_check = self.fact_check
         self.tools = Tools(self)
         self.context = Context(self)
         self.executor = Executor(self)
@@ -113,6 +115,31 @@ class Runtime:
         due = iso(parse(self.now) + timedelta(days=n_days))
         self.store.x("insert into followups(lead,person,due,why,event_id) values(?,?,?,?,?)", lead, person, due, why, source)
         return {"due": due}
+
+    def fact_check(self, text, args, event):
+        """A second reader for statements about us whose words stand in none of our sources. Code decides when it is asked; its answer blocks the message."""
+        b, lead = self.business, args.get("lead")
+        e = {"lead": lead, "event": event, "fixes": self.fixes, "agent": {"id": "fact-check"}}
+        ours = "\n".join([self.context.goal(e), self.context.offer(e), self.context.evidence(e), self.context.objections(e), self.context.business_memory(e)] + [t["text"] for t in self.store.get("templates", [])])
+        theirs = "\n".join(m["body"] or "" for m in self.store.q("select body from messages where lead=? and direction='in'", lead)) + json.dumps(self.store.get("leads", {}).get(lead, {})) + json.dumps(self.store.get("people", {}).get(args.get("person"), {}))
+        odd = guard.novel_sentences(text, ours + theirs + json.dumps(event.get("payload", {})))
+        if not odd:
+            return []
+        key = "fact:" + str(abs(hash_text(text)))
+        if self.store.get(key) is None:
+            try:
+                o, meta = self.models.ask_json(self.agents_chain(), "You check sentences of an outgoing sales message against the seller's facts. Name only sentences that state something about the seller's product, process, results or customers which the facts do not say. "
+                                               "Fine: greetings, plans for a call, polite remarks, statements about the reader, saying that something is not offered, a promise to check. Answer with one JSON object: {\"unsupported\": [{\"sentence\": str, \"why\": str}]}",
+                                               f"# Facts\n{ours}\n\n# What the reader wrote or is known for\n{theirs[-1500:]}\n\n# Sentences\n" + "\n".join("- " + s for s in odd), 500, 0.0, lambda o: o["unsupported"] + [], 30)
+                found = [f"'{u['sentence']}' is not in our facts ({u.get('why', '')}); leave it out or say what the evidence says" for u in o["unsupported"] if isinstance(u, dict) and u.get("sentence")]
+                self.trace(event, "fact-check", 1, None, None, meta, "read: " + " / ".join(odd)[:400], [{"tool": "(check)", "args": {}, "outcome": "never" if found else "act", "rule": "B2", "why": "; ".join(found), "result": None}])
+            except ModelError as err:
+                return [f"could not be checked against our facts, keep to the wording of the offer and the evidence ({str(err)[:60]})"]
+            self.store.set(key, found)
+        return self.store.get(key)
+
+    def agents_chain(self):
+        return next(iter(self.agents.values()))["model"]["chain"]
 
     # -- the owner --
     def ask_owner(self, key, agent, x, event, why):
@@ -327,7 +354,7 @@ class Runtime:
         if f and f[-1]["actual"] is None:
             out = self.store.one("select count(distinct person) n from messages where direction='out'")["n"]
             inn = self.store.one("select count(distinct person) n from messages where direction='in'")["n"]
-            calls = self.store.one("select count(*) n from ledger where tool='book_call' and state='done'")["n"]
+            calls = self.store.one("select count(*) n from ledger where tool='book_call' and state='done' and vtime>=?", f[-1]["at"])["n"]
             f[-1]["actual"] = {"at": self.now, "calls_booked": calls, "reply_rate_pct": round(100 * inn / out) if out else 0}
             f[-1]["miss"] = {"calls_booked": calls - int(f[-1]["calls_booked"]), "reply_rate_pct": f[-1]["actual"]["reply_rate_pct"] - int(float(f[-1]["reply_rate_pct"]))}
             self.store.set("forecasts", f)

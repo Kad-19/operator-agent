@@ -179,3 +179,23 @@ def test_decision_is_finished_after_a_crash_in_the_middle(world):
         rt.deliver(e[4], e[2], e[3], START)
     rt.drain()
     assert len(m.d["orders"]) == 1 and len(m.d["sent"]) == 1
+
+
+def test_invented_claim_is_sent_to_the_second_reader():
+    known = "One small written change at a time, built, tested and handed to you as a release you accept or refuse."
+    assert guard.novel_sentences("We also test against API rate limits as part of our standard verification checks.", known)
+    assert not guard.novel_sentences("Hi Ada. We build and test one small change and hand it to you as a release. Would that help?", known)
+
+
+def test_weekday_must_fit_the_date():
+    assert guard.wrong_weekday("a call on Monday, January 12 at 10:00", "2027-01-10T00:00:00Z")
+    assert not guard.wrong_weekday("a call on Tuesday, January 12 at 10:00", "2027-01-10T00:00:00Z")
+
+
+def test_two_pilots_do_not_start_in_one_week(world):
+    rt, _ = world()
+    rt.store.set("orders", {"order-t01-delivery-harness": {"lead": "t01", "product": "delivery-harness", "start_week": "week-3", "state": "accepted", "price_cents": 90000}})
+    go = lambda w: rt.executor.perform(rt.agents["pilot"], {"tool": "place_order", "args": {"lead": "t05", "product": "delivery-harness", "start_week": w, "request_text": "x"}}, {"id": "p", "kind": "task.pilot", "payload": {}}, "0")
+    r = go("week-3")
+    assert r["outcome"] == "never" and "week-4" in r["why"]
+    assert go("week-4")["outcome"] == "wait"

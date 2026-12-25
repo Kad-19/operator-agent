@@ -31,6 +31,38 @@ def render_prices(text, business):
     return PRICE_TOKEN.sub(sub, text)
 
 
+COMMON = set("about above after again also another around because before being below between booked booking bring build built calls change changes could current details every first friday getting given going hours january february march "
+             "april august september october november december little looks later meeting message might monday month morning never nothing other people please point question quick reach ready really right share should small something speak start started "
+             "still talk talking thank thanks their there these thing things think those thursday today together tomorrow tuesday understood until using wednesday weeks where whether which while without works would write yours happy great "
+             "helpful interested looking forward regards cheers simply exactly either answer answers asked asking sounds check checking confirm needs needed offer offers team teams company support product software".split())
+
+
+def novel_sentences(text, known):
+    """Statements about us that use several words found nowhere in the offer, the evidence or the conversation. They are read by a second model."""
+    words = lambda t: {w.lower() for w in re.findall(r"[A-Za-z][A-Za-z-]{4,}", t)}
+    stem = lambda w: w[:5]
+    have = {stem(w) for w in words(known)} | {stem(w) for w in COMMON}
+    return [s for s in sentences(text) if re.search(r"\b(we|our|ours|us|it|harness|pilot)\b", s, re.I) and not s.strip().endswith("?") and len({w for w in words(s) if stem(w) not in have}) >= 2]
+
+
+def wrong_weekday(text, now):
+    """'Monday, January 12' when the 12th is a Tuesday."""
+    from datetime import date
+    months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+    names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+    for m in re.finditer(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday),? (?:the )?(?:([a-z]{3})[a-z]*\.? (\d{1,2})|(\d{1,2})(?:st|nd|rd|th)? (?:of )?([a-z]{3}))", text, re.I):
+        mon, day = (m.group(2) or m.group(5)).lower(), int(m.group(3) or m.group(4))
+        if mon not in months:
+            continue
+        year, month = int(now[:4]), months.index(mon) + 1
+        try:
+            d = date(year + (month < int(now[5:7]) - 6), month, day)
+        except ValueError:
+            return f"{m.group(0)} is not a date"
+        if names[d.weekday()] != m.group(1).lower():
+            return f"{m.group(0)}: that day is a {names[d.weekday()].capitalize()}"
+
+
 def tidy(text):
     """Evidence ids belong in the record of a message, not in its words."""
     return re.sub(r"\s*[\[(](?:evidence:? ?)?ev-[a-z0-9-]+(?:\s*[,;]\s*(?:and )?ev-[a-z0-9-]+)*[\])]", "", text)
@@ -53,6 +85,8 @@ def check_message(text, claims, business, approved_cents=(), approved_pcts=(), o
                 problems.append(f"evidence id '{c}' does not exist; use only {sorted(ev)}")
         elif c not in used and _supports(ev[c]["claim"], text):
             used.append(c)
+        elif c not in used:
+            problems.append(f"{c} is listed as evidence, but the message does not say what it says ('{ev[c]['claim']}'); say that, or leave the id out")
     allowed = set(business.all_prices().values()) | set(approved_cents)
     evidence_text = " ".join(e["claim"] for e in ev.values())
     for m in MONEY.finditer(text):

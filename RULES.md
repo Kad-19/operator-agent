@@ -16,6 +16,7 @@ Written from `registries/rules.yaml` by `scripts/registry_docs.py`. The gate in 
 | O10 | A quiet team is not closed before three weeks have passed since the last message. | sami | business | 2026-11-09 | `stage_early_close` (never) |
 | O11 | What one team tells us is never told to another. | sami | business | 2026-11-09 | `message_guard` (names of other teams); no agent is given another team's file |
 | O12 | When the owner says stop, everything stops at once and waits until the owner resumes it. | sami | business | 2026-11-05 | kill switch, checked at the gate and again at the last door |
+| O13 | The harness does one pilot at a time, so at most one pilot starts in a week. | sami | product:delivery-harness | 2026-11-09 | `starts_per_week` (never) |
 
 ## Base rules
 
@@ -30,6 +31,7 @@ These are in the code. No registry entry can switch them off.
 | B5 | A finished stage is not undone. | `stage_order` |
 | B6 | A person who wrote to us gets a plain answer before their team is handed to the owner. | `answer_first` |
 | B7 | A new team is turned down only for something we do not do, never for what we do not know. | `decline_needs_limit` |
+| B8 | An order that waits for the owner is not called placed or confirmed. | `order_pending` |
 
 ## Rules that arrive during the cycle
 

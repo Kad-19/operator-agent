@@ -20,7 +20,7 @@ DOCS = {
     "delegate": "delegate{agent, lead, person, product, start_week?, task} - hand one team to another agent with one clear task.",
     "propose_template": "propose_template{id, product, text} - a first-message pattern for one product.",
     "set_plan": "set_plan{followup_days, angle, focus, note} - what the other agents follow until the next plan.",
-    "forecast": "forecast{calls_booked, reply_rate_pct, why} - what you expect by the next check.",
+    "forecast": "forecast{calls_booked, reply_rate_pct, why} - new calls you expect until the next check, and the share of people written to who will have answered.",
     "report_owner": "report_owner{text} - a short report to the owner, with the measure and whether the goal is at risk.",
     "publish_post": "publish_post{channel, format, body, claims:[evidence ids]} - one public post on a listed media channel.",
     "do_nothing": "do_nothing{why}",
@@ -95,6 +95,7 @@ class Tools:
 
     def book_call(self, a, key, now):
         slots = self.free_slots()
+        a["slot"] = str(a["slot"]).split(" ")[0]
         if a["slot"] not in slots:
             return {"error": f"slot not free; free: {slots}"}
         who = f"{a['person']},{self.rt.business.owner['reach'].get('person', self.rt.business.owner['id'])}"
@@ -146,7 +147,7 @@ class Tools:
         ch = b.channels[b.products[a["product"]]["delivery"]["channel"]]
         d = next((d for d in self.s.get("discounts", []) if d["lead"] == a["lead"]), None)
         vals = {"order_id": key, "lead": a["lead"], "product": a["product"], "client_name": self.s.get("leads", {})[a["lead"]]["company"],
-                "request_text": a["request_text"], "start_week": a["start_week"], "price_cents": d["cents"] if d else b.price(a["product"]),
+                "request_text": f"{a['request_text']} (start: {a['start_week']})", "start_week": a["start_week"], "price_cents": d["cents"] if d else b.price(a["product"]),
                 "approval_id": (d or {}).get("approval_id") or a.get("_approval_id", ""), "key": key, "virtual_now": now}
         args = {k: (vals[v[1:]] if isinstance(v, str) and v.startswith("$") else v) for k, v in ch["submit"]["args"].items()}
         r = self.call(ch["submit"]["tool"], **args)

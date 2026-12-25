@@ -172,8 +172,10 @@ class Sandbox:
                 return {"accepted": True, "status": "accepted", "repeat": True}
         self.d["orders"][a["order_id"]] = {**a, "state": "queued", "at": self.d["now"], "channel": "factory-v1"}
         lead = a["order_id"].split("-")[1]
+        week = re.search(r"start: week-(\d+)", a["request_text"])
+        begin = max(self.hours(), (int(week.group(1)) - 1) * 168 + 1) - self.hours() if week else 0
         for h, s in ((20, "building"), (44, "testing"), (70, "live")):
-            self.after(h, "delivery.updated", {"order_id": a["order_id"], "lead_id": lead, "stage": s}, f"{a['order_id']}-{s}")
+            self.after(begin + h, "delivery.updated", {"order_id": a["order_id"], "lead_id": lead, "stage": s}, f"{a['order_id']}-{s}")
         return {"accepted": True, "status": "accepted"}
 
     def _order_status(self, a):

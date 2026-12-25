@@ -6,6 +6,7 @@ the event) are never cut, and if the whole is still too large the last unpinned 
 import hashlib
 import json
 import re
+from datetime import datetime
 
 from .registry import ROOT, money
 
@@ -113,7 +114,13 @@ class Context:
         return f"kind: {ev['kind']}\ntime: {e['now']}\n{note}<<<\n{text}\n>>>"
 
     def slots(self, e):
-        return ", ".join(self.rt.tools.free_slots())
+        out = []
+        for s in self.rt.tools.free_slots():
+            try:
+                out.append(f"{s} ({datetime.fromisoformat(s):%A %d %B, %H:%M})")
+            except ValueError:
+                out.append(s)
+        return "\n".join(out)
 
     def owner_people(self, e):
         return "\n".join(f"- {p['id']}: {p['name']}, {p['role']}" for p in self.rt.business.owner.get("people", []))

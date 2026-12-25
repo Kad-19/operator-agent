@@ -4,6 +4,7 @@ Order: kill switch, base rules no entry can remove, the owner's rules, then the 
 which the owner record may override. The strictest answer wins, except that an owner decision already on file
 satisfies a `wait`.
 """
+import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -42,6 +43,7 @@ def days(a, b):
 class Policy:
     def __init__(self, store, get_business, fixes):
         self.store, self.business, self.fixes = store, get_business, fixes
+        self.fact_check = None
 
     def opted_out(self, person):
         return bool([m for m in self.store.recall("prospect", person) if m["key"] == "do_not_contact"])
@@ -117,8 +119,13 @@ class Policy:
         others = [l["company"] for i, l in self.store.get("leads", {}).items() if i != lead]
         problems, used = guard.check_message(text, a.get("claims") or [], b, [d["cents"] for d in disc], [d["pct"] for d in disc], others, heard)
         a["_evidence"] = used
+        day = guard.wrong_weekday(text, now)
+        if day:
+            problems.append(day)
         if not (a.get("body") or "").strip():
             problems.append("empty message")
+        if not problems and self.fact_check:
+            problems += self.fact_check(text, a, ev)
         return "; ".join(problems) or None
 
     def _discount_needs_decision(self, a, p, now, ev, tool):
@@ -142,6 +149,21 @@ class Policy:
             return f"no start in {w}: {p.get('why', 'blocked by the owner')}"
         if p.get("allowed") and w not in [str(x).lower() for x in p["allowed"]]:
             return f"start must be one of {p['allowed']}"
+
+    def _starts_per_week(self, a, p, now, ev, tool):
+        w = str(a.get("start_week") or "").lower()
+        taken = {o["lead"]: o["start_week"].lower() for o in self.store.get("orders", {}).values() if o["product"] == a.get("product")}
+        for r in self.store.q("select action from approvals where state='pending' and id like 'order-%'"):
+            x = json.loads(r["action"])["args"]
+            if x["product"] == a.get("product"):
+                taken[x["lead"]] = str(x["start_week"]).lower()
+        taken.pop(a.get("lead"), None)
+        weeks = list(taken.values())
+        if weeks.count(w) >= p["max"]:
+            n = int(re.sub(r"\D", "", w) or 1)
+            while weeks.count(f"week-{n}") >= p["max"]:
+                n += 1
+            return f"{w} already has its pilot; the next free week is week-{n}"
 
     def _text_match(self, a, p, now, ev, tool):
         text = " ".join(str(v) for k, v in a.items() if isinstance(v, str))

@@ -42,3 +42,10 @@ rules:
     enforce: [{check: stage_early_close, tier: never, tools: [set_stage], params: {days: 21}}]
   - {id: O11, text: "What one team tells us is never told to another.", owner: sami, scope: business, since: "2026-11-09", source: owner}
   - {id: O12, text: "When the owner says stop, everything stops at once and waits until the owner resumes it.", owner: sami, scope: business, since: "2026-11-05", source: owner}
+  - id: O13
+    text: "The harness does one pilot at a time, so at most one pilot starts in a week."
+    owner: sami
+    scope: "product:delivery-harness"
+    since: "2026-11-09"
+    source: owner
+    enforce: [{check: starts_per_week, tier: never, tools: [place_order], params: {max: 1}}]

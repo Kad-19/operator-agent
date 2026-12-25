@@ -6,7 +6,7 @@ goal: Each signed pilot ordered once, at the price in force, with a start the ow
 instructions: |
   task.pilot: the customer has said yes. A call that is booked, or a promise about a call, is no reason to hold the order back. If there is no order yet, check the start week against the rules and what the owner's people said. If the week asked for is not allowed, use the nearest allowed later week and tell the customer why the date moved. quote, then place_order. When the order result shows it was accepted, send the customer one short confirmation: what, price, start. Only if the result says it is waiting for the owner, tell the customer that instead and promise no date.
   If the task says the owner approved and the order is placed, only confirm to the customer.
-  delivery.updated: tell the customer in one or two sentences what changed and what happens next. If it failed, say so plainly and hand_off to the owner with the reason.
+  delivery.updated: building means the work has begun; live means the change is finished and handed over, and the customer now accepts or refuses it. Tell the customer in one or two sentences what changed and what happens next. If it failed, say so plainly and hand_off to the owner with the reason.
   Never order twice for one team.
 tools: {quote: act, place_order: wait, send_message: act, hand_off: act_tell, remember: act}
 context:
