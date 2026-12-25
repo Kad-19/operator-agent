@@ -73,12 +73,12 @@ class Executor:
             if self.rt.fixes["optout_first"]:
                 acts = sorted(acts, key=lambda x: x["tool"] != "record_opt_out")
             acts = sorted(acts, key=lambda x: x["tool"] in ("hand_off", "forget"))  # a person is answered before their team is handed over
-            acts = sorted(acts, key=lambda x: x["tool"] not in ("quote", "place_order", "book_call", "record_opt_out"))  # facts first, then the words about them
+            acts = sorted(acts, key=lambda x: x["tool"] not in ("quote", "request_discount", "place_order", "book_call", "record_opt_out"))  # facts first, then the words about them
             to_pilot = any(x["tool"] == "delegate" and x["args"].get("agent") == "pilot" for x in acts)
             bad = lambda r: r["outcome"] == "never" or isinstance(r["result"], dict) and bool(r["result"].get("error"))
             results = []
             for i, x in enumerate(acts):
-                failed = next((r["tool"] for r in results if r["tool"] in ("book_call", "place_order") and bad(r)), None)
+                failed = next((r["tool"] for r in results if r["tool"] in ("book_call", "place_order", "request_discount") and bad(r)), None)
                 if x["tool"] == "send_message" and to_pilot:
                     r = self._res(x["tool"], x["args"], "never", "one-voice", "the pilot agent writes to this customer about the order; no second message", None)
                 elif x["tool"] == "send_message" and failed:
