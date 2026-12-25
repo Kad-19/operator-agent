@@ -100,11 +100,12 @@ def main():
         log = Path(a.out)
         log.mkdir(parents=True, exist_ok=True)
         n = 0
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
         while True:
             t = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             code = subprocess.call([sys.executable, "-m", "opagent.sales_week", "--out", a.out, "--days", str(a.days)] + (["--no-crashes"] if a.no_crashes else []))
             with open(log / "process.jsonl", "a") as f:
-                f.write(json.dumps({"started": t, "ended": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "exit_code": code}) + "\n")
+                f.write(json.dumps({"started": t, "ended": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "exit_code": code, "commit": commit}) + "\n")
             n += 1
             if code == 0 or n > 20:
                 sys.exit(code)

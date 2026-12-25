@@ -23,7 +23,7 @@ acts = [(s, a) for s in steps for a in s["actions"]]
 goal = state["goal"]
 rel = T.as_posix()
 L = ["# Results of the submitted sales week", "",
-     f"One run of `python -m opagent.sales_week --supervise`: four simulated weeks, {len(state['leads'])} teams, no human input. Everything below is counted by `scripts/results.py` from [`{rel}/`]({rel}/). The market is simulated and nothing left the sandbox.", ""]
+     f"One run of `python -m opagent.sales_week --supervise`: four simulated weeks, {len(state['leads'])} teams, no human input. Everything below is counted by `scripts/results.py` from [`{rel}/`]({rel}/). The market is simulated and nothing left the sandbox. The teams follow scripts and are far kinder than a real inbox, so the counts show that the loop holds together, not what it would sell.", ""]
 
 # goal
 decide = lambda p: people.get(p, {}).get("decides")
@@ -36,12 +36,12 @@ for lead, b in market["bookings"].items():
 co = lambda l: state["leads"][l]["company"]
 L += ["## Goal", "", f"**{goal['text']}** {goal['measure']}", "", "| | Count | Teams |", "|---|---|---|",
       f"| Calls booked | {len(market['bookings'])} | {', '.join(co(l) for l in market['bookings']) or 'none'} |",
-      f"| Qualified: the person who decides books it or is named in the exchange | **{len(with_dec)} of {goal['target']}** | {', '.join(co(l) for l in with_dec) or 'none'} |",
+      f"| Qualified: the person who decides books it or is named in the exchange | **{len(with_dec)}** (goal: {goal['target']}) | {', '.join(co(l) for l in with_dec) or 'none'} |",
       f"| Not counted: nobody who decides was brought in | {len(without)} | {', '.join(co(l) for l in without) or 'none'} |",
       f"| Calls held before the end of week four | {sum(1 for b in market['bookings'].values() if b.get('held'))} | |", ""]
 c = collections.Counter(state["stages"].values())
 L += ["Where the teams stood at the end: " + ", ".join(f"{k} {v}" for k, v in c.most_common()) + ".", "",
-      "| Check | Forecast calls (total) | Actual | Forecast reply rate | Actual |", "|---|---|---|---|---|"]
+      "| Check | New calls forecast | Actual | Forecast reply rate | Actual |", "|---|---|---|---|---|"]
 for f in state["forecasts"]:
     a = f["actual"] or {}
     L.append(f"| {f['at'][:10]} | {f['calls_booked']} | {a.get('calls_booked', '-')} | {f['reply_rate_pct']}% | {str(a.get('reply_rate_pct', '-')) + ('%' if a else '')} |")

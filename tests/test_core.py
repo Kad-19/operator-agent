@@ -213,3 +213,13 @@ def test_left_alone_and_forgotten_in_one_mail(world):
     rt.store.remember("prospect", "petra", "budget", "2000", "m0", START, "conversation")
     mail(rt, "Please delete everything you hold about me and do not contact me again.")
     assert [r["key"] for r in rt.store.recall("prospect", "petra")] == ["do_not_contact"]
+
+
+def test_quiet_friday_stops_follow_ups_but_not_answers(world):
+    rt, _ = world()
+    rt.deliver("f", "owner.changed", {"new_rule": "No first messages or follow-ups on Fridays.", "enforce": [{"check": "quiet_weekday", "tier": "never", "tools": ["send_message"], "params": {"days": ["Friday"]}}]}, START)
+    rt.now = "2027-01-08T10:00:00Z"
+    go = lambda: rt.executor.perform(rt.agents["conversation"], {"tool": "send_message", "args": {"person": "petra", "subject": "x", "body": "Hello."}}, {"id": "e", "kind": "followup.due", "payload": {}}, "0")
+    assert go()["outcome"] == "never"
+    rt.store.x("insert into messages(lead,person,direction,subject,body,vtime,ref) values('t05','petra','in','','Hi',?,'m')", rt.now)
+    assert go()["outcome"] == "act"
