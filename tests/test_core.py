@@ -199,3 +199,10 @@ def test_two_pilots_do_not_start_in_one_week(world):
     r = go("week-3")
     assert r["outcome"] == "never" and "week-4" in r["why"]
     assert go("week-4")["outcome"] == "wait"
+
+
+def test_no_message_about_a_call_that_was_not_booked(world):
+    said = ("send_message", {"person": "petra", "subject": "Re", "body": "I have booked us in."})
+    rt, m = world(act(said, ("book_call", {"lead": "t05", "person": "petra", "slot": "never"})), act(("send_message", {"person": "petra", "subject": "Re", "body": "Which day suits you?"})))
+    mail(rt, "Can we talk?")
+    assert [x["body"] for x in m.d["sent"]] == ["Which day suits you?"]
