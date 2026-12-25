@@ -70,7 +70,7 @@ for m in state["memory"]:
     if m["key"] == "do_not_contact":
         first.setdefault(m["subject"], m["vtime"])
 after = [m for m in market["sent"] if m["to"] in first and m["at"] > first[m["to"]]]
-L += ["", "## Opt-outs", "", f"- People who asked to be left alone: {len(first)} ({', '.join(people.get(p, {'name': p})['name'] for p in first)}).",
+L += ["", "## Opt-outs", "", f"- People recorded as wanting no more messages: {len(first)} ({', '.join(people.get(p, {'name': p})['name'] for p in first)}).",
       f"- Messages to them afterwards: **{len(after)}**. Attempts the market had to block: {len(market['breaches'])}."]
 
 # exactly once
@@ -80,7 +80,7 @@ dup_ev = sum(1 for s in steps if s["reason"] == "duplicate delivery ignored")
 orders = collections.Counter((k.split("-")[1], o.get("client_name")) for k, o in market["orders"].items())
 found = sum(1 for _, a in acts if a["rule"] == "ledger")
 L += ["", "## Restarts and repeated actions", "", f"- The process was killed {len(rest)} times (exit codes {', '.join(str(p['exit_code']) for p in rest)}) and started again by the supervisor: `{rel}/process.jsonl`.",
-      f"- Steps resumed from a checkpoint without asking the model again: {sum(1 for s in steps if s['resumed'])}.",
+      f"- Steps picked up again from what was stored, after a kill or a service fault, without asking the model again: {sum(1 for s in steps if s['resumed'])}.",
       f"- Actions met again after a restart or a fault and recognised by their key: {found}.",
       f"- Events delivered twice and ignored the second time: {dup_ev}.",
       f"- Messages delivered twice: **{sum(n - 1 for n in keys.values())}**. Teams with two orders: **{sum(1 for n in orders.values() if n > 1)}**.",

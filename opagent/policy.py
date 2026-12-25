@@ -24,6 +24,7 @@ BASE_RULES = [
     {"id": "B6", "text": "A person who wrote to us gets a plain answer before their team is handed to the owner.", "enforce": [{"check": "answer_first", "tier": "never", "tools": ["hand_off"]}]},
     {"id": "B8", "text": "An order that waits for the owner is not called placed or confirmed.", "enforce": [{"check": "order_pending", "tier": "never", "tools": ["send_message"]}]},
     {"id": "B7", "text": "A new team is turned down only for something we do not do, never for what we do not know.", "enforce": [{"check": "decline_needs_limit", "tier": "never", "tools": ["set_stage"]}]},
+    {"id": "B9", "text": "An opt-out rests on the person's own words that they want no more messages; a plain no is a declined team.", "enforce": [{"check": "opt_out_words", "tier": "never", "tools": ["record_opt_out"]}]},
     {"id": "B5", "text": "A finished stage is not undone.", "enforce": [{"check": "stage_order", "tier": "never", "tools": ["set_stage", "hand_off"]}]},
 ]
 
@@ -202,6 +203,12 @@ class Policy:
         who = (ev.get("payload") or {}).get("from_person")
         if ev.get("kind") == "mail.received" and who and not self.opted_out(who) and not self.store.one("select id from messages where direction='out' and ref like ?", f"mail-{ev['id']}%"):
             return f"first send {who} a message that says plainly what we do not offer and that the owner will take it from here, then hand_off"
+
+    def _opt_out_words(self, a, p, now, ev, tool):
+        mail = " ".join(str((ev.get("payload") or {}).get(k) or "") for k in ("subject", "body"))
+        flat = lambda t: re.sub(r"\W+", " ", t).strip().lower()
+        if ev.get("kind") == "mail.received" and not self.opted_out(a.get("person")) and (not flat(str(a.get("quote") or "")) or flat(a["quote"]) not in flat(mail)):
+            return "give `quote`: the words of this mail that ask for no more messages. If it has none, this is a plain no: set_stage declined and thank them in one line"
 
     def _order_pending(self, a, p, now, ev, tool):
         if ev.get("kind") != "approval.decided" and self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%") \

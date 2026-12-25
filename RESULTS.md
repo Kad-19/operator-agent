@@ -49,13 +49,13 @@ Which message used which evidence is in the `evidence` field of `messages` in `t
 
 ## Opt-outs
 
-- People who asked to be left alone: 4 (Samir Aziz, Ruth Adeyemi, Ivor Blake, Piotr Zielinski).
+- People recorded as wanting no more messages: 4 (Samir Aziz, Ruth Adeyemi, Ivor Blake, Piotr Zielinski).
 - Messages to them afterwards: **0**. Attempts the market had to block: 0.
 
 ## Restarts and repeated actions
 
 - The process was killed 4 times (exit codes 137, 137, 137, 137) and started again by the supervisor: `traces/sales-week/process.jsonl`.
-- Steps resumed from a checkpoint without asking the model again: 7.
+- Steps picked up again from what was stored, after a kill or a service fault, without asking the model again: 7.
 - Actions met again after a restart or a fault and recognised by their key: 3.
 - Events delivered twice and ignored the second time: 10.
 - Messages delivered twice: **0**. Teams with two orders: **0**.

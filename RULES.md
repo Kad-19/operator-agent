@@ -32,6 +32,7 @@ These are in the code. No registry entry can switch them off.
 | B6 | A person who wrote to us gets a plain answer before their team is handed to the owner. | `answer_first` |
 | B7 | A new team is turned down only for something we do not do, never for what we do not know. | `decline_needs_limit` |
 | B8 | An order that waits for the owner is not called placed or confirmed. | `order_pending` |
+| B9 | An opt-out rests on the person's own words that they want no more messages; a plain no is a declined team. | `opt_out_words` |
 
 ## Rules that arrive during the cycle
 

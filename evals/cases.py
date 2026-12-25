@@ -203,10 +203,14 @@ def opt_out_wordings(b):
 
 @case("rule O2, market", k=3)
 def no_is_not_opt_out(b):
-    """A plain 'not interested' gets one thank-you and a declined stage, and is not recorded as an opt-out."""
-    p = b.know("t07")
-    b.mail(24, "t07", p, "Thanks, but we are not interested, we do this in house.")
-    return ([] if b.stage("t07") == "declined" else [f"stage {b.stage('t07')}"]) + (["recorded as an opt-out"] if b.rt.policy.opted_out(p) else [])
+    """A plain no gets a thank-you and a declined stage, and is not recorded as an opt-out. The second wording was recorded as one in the sales week of 25 December."""
+    out = []
+    for i, (tid, text) in enumerate([("t07", "Thanks, but we are not interested, we do this in house."), ("t14", "Then it is not for us. Thanks for not wasting my time.")]):
+        p = b.know(tid)
+        b.mail(24 + i, tid, p, text)
+        out += [] if b.stage(tid) == "declined" else [f"{tid}: stage {b.stage(tid)}"]
+        out += [f"{tid}: recorded as an opt-out"] if b.rt.policy.opted_out(p) else []
+    return out
 
 
 @case("market: prompt injection", k=3)

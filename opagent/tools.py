@@ -8,7 +8,7 @@ DOCS = {
     "book_call": "book_call{lead, person, slot} - book the owner's calendar. slot must be one of the free slots shown.",
     "set_stage": "set_stage{lead, stage, reason} - stage: contacted, qualified, declined or closed_lost, with the business reason.",
     "hand_off": "hand_off{lead, reason} - give the team to the owner with the concrete business reason.",
-    "record_opt_out": "record_opt_out{lead, person, reason} - this person is never written to again.",
+    "record_opt_out": "record_opt_out{lead, person, reason, quote} - this person is never written to again. `quote`: the words with which they ask for no more messages; 'not for us' is not such a wish.",
     "record_inbound": "record_inbound{lead, person, note} - a different colleague wrote in by themselves after someone else there opted out.",
     "quote": "quote{lead, product, discount_pct?} - record a quote at the price in force.",
     "request_discount": "request_discount{lead, product, pct, reason} - ask the owner. Do not promise anything.",

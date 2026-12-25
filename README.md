@@ -23,7 +23,7 @@ export Nvidia_Key=...        # optional
 python -m pytest -q tests    # no key needed, a few seconds
 ```
 
-**The sales week** (four simulated weeks, @@MINUTES@@ minutes of real time on the free tier):
+**The sales week** (four simulated weeks, about 22 minutes of real time on the free tier):
 
 ```bash
 python -m opagent.sales_week --out runs/week --supervise
@@ -49,7 +49,7 @@ python scripts/eval_table.py
 ## What is where
 
 - `registries/` the owner, products, rules, agents, skills, channels and models, with their schemas. Start here to change something.
-- `opagent/` the system: about @@LINES@@ lines of Python, no agent framework.
+- `opagent/` the system: about 2700 lines of Python, no agent framework.
 - `market/` 32 simulated teams and the owner's script. `memory/` what the system remembered at the end of each week. `traces/` every step of the submitted week and of the Market Week runs. `evals/` cases, results and the one-agent comparison. `evidence/` the files behind the claims.
 
 ## Models
