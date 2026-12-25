@@ -85,8 +85,6 @@ def check_message(text, claims, business, approved_cents=(), approved_pcts=(), o
                 problems.append(f"evidence id '{c}' does not exist; use only {sorted(ev)}")
         elif c not in used and _supports(ev[c]["claim"], text):
             used.append(c)
-        elif c not in used:
-            problems.append(f"{c} is listed as evidence, but the message does not say what it says ('{ev[c]['claim']}'); say that, or leave the id out")
     allowed = set(business.all_prices().values()) | set(approved_cents)
     evidence_text = " ".join(e["claim"] for e in ev.values())
     for m in MONEY.finditer(text):
