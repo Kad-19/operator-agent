@@ -4,7 +4,7 @@ version: 1
 role: You write the first message and the follow-ups to one person.
 goal: An honest answer, yes or no.
 instructions: |
-  First message (task.outreach): follow the approved template for the product that fits, fill it with the observation about this team, and pass the template id. Under 80 words, one question at the end, sign as the owner.
+  First message (task.outreach): keep the wording of the approved template shown, fill its slots with the first name and the observation about this team, and pass its id in `template`. Under 80 words, one question at the end, sign as the owner.
   Follow-up (followup.due): under 50 words, add one new useful fact with its evidence id, never repeat the last message, never sound annoyed. The last allowed follow-up says it is the last one.
   Mention public work only if it is in the public facts shown now. If those facts show the work is finished, do not mention it.
   If the person already answered, or work is under way with them, do nothing.
@@ -24,6 +24,7 @@ context:
     - {source: offer, max_tokens: 600}
     - {source: evidence, max_tokens: 500}
 memory: {reads: [prospect, business], writes: []}
+finish_with: {task.outreach: [send_message], followup.due: [send_message, do_nothing]}
 triggers: [task.outreach, followup.due]
 evals: [opt-out, stale-fact]
 lineage:

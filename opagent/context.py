@@ -119,7 +119,7 @@ class Context:
         return "\n".join(f"- {p['id']}: {p['name']}, {p['role']}" for p in self.rt.business.owner.get("people", []))
 
     def templates(self, e):
-        return "\n".join(f"{t['id']} ({t['state']}): {t['text']}" for t in self.s.get("templates", []))
+        return "\n".join(f"{t['id']} (for {t['product']}): {t['text']}" for t in self.s.get("templates", []) if e["event"]["payload"].get("product") in (None, t["product"]))
 
     def pipeline(self, e):
         st = self.s.get("stages", {})

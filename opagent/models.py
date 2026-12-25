@@ -70,8 +70,8 @@ class Models:
                 try:
                     text, i, o = self._call(name, msgs, max_tokens, temperature, min(left, self.cfg[name].get("timeout_s", 60)))
                 except urllib.error.HTTPError as e:
-                    detail = e.read()[:300].decode("utf-8", "replace")
-                    errors.append(f"{name}: HTTP {e.code} {detail[:160]}")
+                    detail = " ".join(e.read().decode("utf-8", "replace").split())
+                    errors.append(f"{name}: HTTP {e.code} {(re.search(r"limit: .{0,120}|quotaId.{0,80}", detail) or [detail[:160]])[0]}")
                     if e.code == 429:
                         self.cool[name] = time.time() + (3600 if "PerDay" in detail or "per day" in detail.lower() else 30)
                     break

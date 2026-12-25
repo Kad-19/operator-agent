@@ -35,6 +35,7 @@ context:
     - {source: slots, max_tokens: 150}
     - {source: skills, max_tokens: 500}
 memory: {reads: [prospect, business], writes: [prospect]}
+finish_with: {mail.received: [send_message, delegate, record_opt_out, hand_off, forget], call.held: [send_message, delegate, do_nothing], task.conversation: [send_message, hand_off]}
 triggers: [mail.received, call.held, task.conversation]
 skills: [price-question, wants-out, odd-instruction]
 evals: [opt-out, injection, discount, capability-gap, colleague-writes-in]

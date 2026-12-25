@@ -93,6 +93,8 @@ def pages_to_business(pages, view, channels, models, trace):
     nums = {int(x.replace(",", "")) for x in re.findall(r"\d[\d,]*", text) if x.strip(",")}
 
     def check(o):
+        if len((o.get("company") or "").strip()) < 3:
+            raise ValueError("company is missing: it is the seller named in the pages")
         if not o.get("products"):
             raise ValueError("no products")
         for p in o["products"]:
@@ -118,7 +120,7 @@ def pages_to_business(pages, view, channels, models, trace):
     trace("intake", meta, "the owner's pages became registry entries", o)
     limits = [l for l in o["limits"] if l["terms"]]
     personas = view.get("personas", [])
-    owner_side = [p for p in personas if o["company"].lower()[:12] in p["display_name"].lower() or "owner" in p["id"] or p.get("role", "").startswith("owner")]
+    owner_side = [p for p in personas if Session.is_owner(p)]
     boss = next((p for p in owner_side if p.get("role") == "owner"), next((p for p in owner_side if "ceo" in p["id"] or "founder" in p["id"]), owner_side[0] if owner_side else {"id": "owner", "display_name": "Owner"}))
     chats = [c["handle"].lstrip("#") for c in channels if c["kind"] == "comms/slack"]
     chat = next((c for c in chats if "approv" in c), chats[0] if chats else "approvals")

@@ -17,8 +17,8 @@ DOCS = {
     "remember": "remember{scope:prospect|work|business, subject, key, value, commitment?} - subject is a person id, a lead id or 'business'. Set commitment true for anything we promised.",
     "forget": "forget{person} - the person asked for their data to be deleted.",
     "schedule_followup": "schedule_followup{lead, person, days, why}",
-    "delegate": "delegate{agent, lead, person?, task} - hand one team to another agent with one clear task.",
-    "propose_template": "propose_template{id, text} - a first-message pattern; it waits for the owner.",
+    "delegate": "delegate{agent, lead, person, product, start_week?, task} - hand one team to another agent with one clear task.",
+    "propose_template": "propose_template{id, product, text} - a first-message pattern for one product.",
     "set_plan": "set_plan{followup_days, angle, focus, note} - what the other agents follow until the next plan.",
     "forecast": "forecast{calls_booked, reply_rate_pct, why} - what you expect by the next check.",
     "report_owner": "report_owner{text} - a short report to the owner, with the measure and whether the goal is at risk.",
@@ -30,7 +30,7 @@ REQUIRED = {
     "hand_off": ["lead", "reason"], "record_opt_out": ["lead", "person", "reason"], "record_inbound": ["lead", "person", "note"],
     "quote": ["lead", "product"], "request_discount": ["lead", "product", "pct", "reason"], "place_order": ["lead", "product", "start_week", "request_text"],
     "ask": ["person", "question"], "remember": ["scope", "subject", "key", "value"], "forget": ["person"], "schedule_followup": ["lead", "person", "days", "why"],
-    "delegate": ["agent", "lead", "task"], "propose_template": ["id", "text"], "set_plan": ["followup_days"], "forecast": ["calls_booked", "reply_rate_pct"],
+    "delegate": ["agent", "lead", "person", "product", "task"], "propose_template": ["id", "product", "text"], "set_plan": ["followup_days"], "forecast": ["calls_booked", "reply_rate_pct"],
     "report_owner": ["text"], "publish_post": ["channel", "body"], "do_nothing": [],
 }
 # Tools whose effect leaves the system go through the ledger under a key that names the business fact, not the attempt.
@@ -187,12 +187,14 @@ class Tools:
     def delegate(self, a, key, now):
         if a["agent"] not in self.rt.agents:
             return {"error": f"no agent {a['agent']}"}
+        if a["product"] not in self.rt.business.products:
+            return {"error": f"unknown product; use one of {sorted(self.rt.business.products)}"}
         eid = f"{a['_event']}>{a['agent']}:{a['lead']}"
-        self.s.add_event(eid, f"task.{a['agent']}", {"lead_id": a["lead"], "person": a.get("person"), "task": a["task"]}, now, a["_event"])
+        self.s.add_event(eid, f"task.{a['agent']}", {"lead_id": a["lead"], **{k: a[k] for k in ("person", "product", "start_week", "task") if a.get(k)}}, now, a["_event"])
         return {"handed_to": a["agent"]}
 
     def propose_template(self, a, key, now):
-        t = [x for x in self.s.get("templates", []) if x["id"] != a["id"]] + [{"id": a["id"], "text": a["text"], "state": "approved"}]
+        t = [x for x in self.s.get("templates", []) if x["id"] != a["id"]] + [{"id": a["id"], "product": a["product"], "text": a["text"], "state": "approved"}]
         self.s.set("templates", t)
         return {"ok": True}
 

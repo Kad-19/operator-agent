@@ -22,6 +22,7 @@ context:
     - {source: rules, max_tokens: 700}
     - {source: business_memory, max_tokens: 500}
 memory: {reads: [prospect, work, business], writes: [prospect, work]}
+finish_with: {task.pilot: [place_order, hand_off, send_message], delivery.updated: [send_message, hand_off]}
 triggers: [task.pilot, delivery.updated]
 evals: [one-order, start-week]
 lineage:

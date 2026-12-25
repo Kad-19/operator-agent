@@ -16,6 +16,7 @@ context:
     - {source: offer, max_tokens: 500}
     - {source: evidence, max_tokens: 500}
 memory: {reads: [business], writes: []}
+finish_with: {campaign.due: [publish_post, do_nothing]}
 triggers: [campaign.due]
 lineage:
   - {version: 1, by: Kad-19, why: added for markets that have public channels; the owner's own sandbox has none, so it stays asleep there}

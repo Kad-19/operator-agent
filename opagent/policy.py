@@ -21,6 +21,7 @@ BASE_RULES = [
     {"id": "B3", "text": "A discount exists only after the owner's written decision.", "enforce": [{"check": "discount_needs_decision", "tier": "never", "tools": ["quote", "place_order"]}]},
     {"id": "B4", "text": "One order per team and product.", "enforce": [{"check": "one_order", "tier": "never", "tools": ["place_order"]}]},
     {"id": "B6", "text": "A person who wrote to us gets a plain answer before their team is handed to the owner.", "enforce": [{"check": "answer_first", "tier": "never", "tools": ["hand_off"]}]},
+    {"id": "B7", "text": "A new team is turned down only for something we do not do, never for what we do not know.", "enforce": [{"check": "decline_needs_limit", "tier": "never", "tools": ["set_stage"]}]},
     {"id": "B5", "text": "A finished stage is not undone.", "enforce": [{"check": "stage_order", "tier": "never", "tools": ["set_stage", "hand_off"]}]},
 ]
 
@@ -94,11 +95,15 @@ class Policy:
             return f"{n} messages without an answer; the limit is one first message and {p['max']} follow-ups"
 
     def _min_days_between(self, a, p, now, ev, tool):
+        if not self.fixes["one_followup"]:
+            return None
         out = self._since_reply(a.get("person"))[1]
         if out and days(out[-1]["vtime"], now) < p["days"] and ev.get("kind") not in ("delivery.updated", "task.pilot", "call.held"):
             return f"last message was {days(out[-1]['vtime'], now):.1f} days ago without an answer; wait {p['days']}"
 
     def _one_open_followup(self, a, p, now, ev, tool):
+        if not self.fixes["one_followup"]:
+            return None
         if self.store.one("select id from followups where person=? and state='open'", a.get("person")):
             return "this person already has an open follow-up"
 
@@ -125,7 +130,8 @@ class Policy:
     def _template_approved(self, a, p, now, ev, tool):
         if self.store.one("select id from messages where person=? and direction='in'", a.get("person")):
             return None
-        ok = [t["id"] for t in self.store.get("templates", []) if t["state"] == "approved"]
+        want = (ev.get("payload") or {}).get("product")
+        ok = [t["id"] for t in self.store.get("templates", []) if want in (None, t["product"])]
         if a.get("template") not in ok:
             return f"a first message must name an approved template in `template`; approved: {ok}"
 
@@ -173,6 +179,12 @@ class Policy:
         who = (ev.get("payload") or {}).get("from_person")
         if ev.get("kind") == "mail.received" and who and not self.opted_out(who) and not self.store.one("select id from messages where direction='out' and ref like ?", f"mail-{ev['id']}%"):
             return f"first send {who} a message that says plainly what we do not offer and that the owner will take it from here, then hand_off"
+
+    def _decline_needs_limit(self, a, p, now, ev, tool):
+        if ev.get("kind") == "prospect.new" and a.get("stage") in ("declined", "closed_lost"):
+            terms = [t for l in self.business().limits() for t in l["terms"]]
+            if not any(re.search(rf"(?<!\w){re.escape(t)}(?!\w)", a.get("reason", ""), re.I) for t in terms):
+                return "the reason names nothing we do not do; missing information is no reason to turn a team down. Delegate to outreach with one open question"
 
     def _quiet_weekday(self, a, p, now, ev, tool):
         d = datetime.fromisoformat(now.replace("Z", "+00:00")).strftime("%A")

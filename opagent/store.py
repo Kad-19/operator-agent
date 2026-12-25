@@ -67,7 +67,7 @@ class Store:
             return True
 
     def pending_events(self):
-        rows = self.q("select * from events where state='new' order by seq")
+        rows = self.q("select * from events where state='new' order by case when kind in ('owner.changed','approval.decided') then 0 when kind='mail.received' then 1 else 2 end, seq")
         for r in rows:
             r["payload"] = json.loads(r["payload"])
         return rows

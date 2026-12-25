@@ -18,7 +18,9 @@ class Executor:
         always = "\n".join("- " + x for x in a.get("always", []))
         return f"You are the {a['id']} agent. {a['role']}\nYour goal: {a['goal']}\n\n{a['instructions'].strip()}\n\nAlways:\n{always}\n\nTools:\n{tools}\n\n{FORMAT}"
 
-    def check(self, a):
+    def check(self, a, event, done=()):
+        need = a.get("finish_with", {}).get(event["kind"])
+
         def f(o):
             if not isinstance(o.get("actions"), list):
                 raise ValueError("`actions` must be a list")
@@ -26,15 +28,28 @@ class Executor:
                 if x.get("tool") not in a["tools"]:
                     raise ValueError(f"unknown tool {x.get('tool')}; allowed: {sorted(a['tools'])}")
                 x["args"] = x.get("args") or {k: v for k, v in x.items() if k not in ("tool", "why", "args")}  # some models leave the wrapper out
+                self.resolve(x["args"])
                 miss = [k for k in REQUIRED[x["tool"]] if x["args"].get(k) in (None, "")]
                 if miss:
                     raise ValueError(f"{x['tool']} needs {miss}")
+            if need and o.get("done") is not False and not {x["tool"] for x in o["actions"]} & set(need) and not set(done) & set(need):
+                raise ValueError(f"this event is not finished without one of {need}")
         return f
+
+    def resolve(self, args):
+        """Models sometimes write a name where an id belongs. An exact name match is turned into the id; anything else is left to be refused."""
+        people, products = self.s.get("people", {}), self.rt.business.products
+        if args.get("person") and args["person"] not in people:
+            hit = [i for i, p in people.items() if p["name"].lower() == str(args["person"]).lower()]
+            args["person"] = hit[0] if len(hit) == 1 else args["person"]
+        if args.get("product") and args["product"] not in products:
+            slug = str(args["product"]).lower().replace(" ", "-")
+            args["product"] = next((i for i, p in products.items() if slug == i or p["name"].lower() == str(args["product"]).lower()), args["product"])
 
     def run(self, agent_id, event):
         a = self.rt.agents[agent_id]
         ctx = {"agent": a, "event": event, "lead": event["payload"].get("lead_id"), "now": self.rt.now, "fixes": self.rt.fixes}
-        feedback = ""
+        feedback, done = "", []
         for turn in range(a["model"]["max_turns"]):
             sid = f"{event['id']}|{agent_id}|{turn}"
             step = self.s.step(sid)
@@ -47,7 +62,7 @@ class Executor:
                     self.rt.trace(event, agent_id, a["version"], report, text, {}, "daily call limit reached", [{"tool": "(model)", "outcome": "never", "rule": "budget", "result": "stopped at the budget"}])
                     return "budget"
                 out, meta = self.rt.models.ask_json(a["model"]["chain"], self.system_prompt(a), text + feedback, a["model"]["max_output_tokens"],
-                                                    a["model"].get("temperature", 0.2), self.check(a), self.rt.step_budget_s)
+                                                    a["model"].get("temperature", 0.2), self.check(a, event, done), self.rt.step_budget_s)
                 self.s.set("calls:" + agent_id, {day: used + 1})
                 meta.update(context=report, prompt=text + feedback)
                 self.s.save_step(sid, event["id"], agent_id, turn, out, meta)
@@ -58,16 +73,20 @@ class Executor:
             if self.rt.fixes["optout_first"]:
                 acts = sorted(acts, key=lambda x: x["tool"] != "record_opt_out")
             acts = sorted(acts, key=lambda x: x["tool"] == "hand_off")  # a person is answered before their team is handed over
-            results = [self.perform(a, x, event, f"{turn}.{i}") for i, x in enumerate(acts)]
+            to_pilot = any(x["tool"] == "delegate" and x["args"].get("agent") == "pilot" for x in acts)
+            results = [self._res(x["tool"], x["args"], "never", "one-voice", "the pilot agent writes to this customer about the order; no second message", None) if to_pilot and x["tool"] == "send_message"
+                       else self.perform(a, x, event, f"{turn}.{i}") for i, x in enumerate(acts)]
             self.rt.trace(event, agent_id, a["version"], meta.get("context"), meta.get("prompt"), meta, out.get("reason", ""), results, resumed)
-            again = [r for r in results if r["outcome"] == "never" and r["rule"] != "kill-switch"
-                     or r["tool"] in ("ask", "request_discount") or (isinstance(r["result"], dict) and r["result"].get("error"))]
+            bad = lambda r: r["outcome"] == "never" or isinstance(r["result"], dict) and bool(r["result"].get("error"))
+            done += [r["tool"] for r in results if not bad(r)]
+            again = [r for r in results if r["rule"] not in ("kill-switch", "one-voice") and (bad(r) or r["tool"] in ("ask", "request_discount"))]
             if self.s.get("stopped"):
                 return "stopped"
             if not again:
                 return "done"
             feedback += (f"\n\n# results of your turn {turn + 1}\nYour actions were: " + json.dumps([{"tool": r["tool"], "args": {k: v for k, v in r["args"].items() if not k.startswith("_")}, "outcome": r["outcome"], "why": r["why"], "result": r["result"]} for r in results], ensure_ascii=False)
-                         + "\nActions that succeeded are finished: do not repeat them. Fix or replace what was refused, use the answers, or return an empty actions list.")
+                         + "\nActions that succeeded are finished: do not repeat them."
+                         + "".join(f"\nNOT DONE: {r['tool']}, because {r['why'] or r['result'].get('error')}. Send it again corrected if it is still right, or choose something else." for r in results if bad(r) and r["rule"] != "one-voice"))
         return "turns"
 
     def perform(self, a, x, event, pos, approved=False, note=""):

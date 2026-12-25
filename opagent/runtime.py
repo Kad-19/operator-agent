@@ -153,7 +153,7 @@ class Runtime:
         else:
             self.trace(event, row["agent"], agent["version"], None, None, {}, f"the owner refused: {note}", [{"tool": x["tool"], "args": x["args"], "outcome": "never", "rule": "owner-decision", "why": note, "result": None, "key": row["id"]}])
             if x["tool"] == "propose_template":
-                self.child(event, "task.lead", {"task": f"The owner refused template {x['args']['id']}: {note} Write it again the way they want and propose it under the id {x['args']['id']}-b."})
+                self.child(event, "task.lead", {"task": f"The owner refused template {x['args']['id']}: {note} Write it again the way they want and propose it for the product {x['args']['product']} under the id {x['args']['id']}-b."})
             if x["tool"] in ("place_order", "request_discount"):
                 self.child(event, "task.conversation", {"lead_id": x["args"].get("lead"), "person": x["args"].get("person"), "task": f"The owner refused {x['tool']}: {note}. Tell the customer plainly what is and is not possible."})
 
@@ -248,8 +248,10 @@ class Runtime:
                 return
         elif e["kind"] == "prospect.new":
             self.add_lead(p)
-        elif e["kind"] == "task.outreach" and self.needs_template() and not [t for t in self.store.get("templates", []) if t["state"] == "approved"]:
-            raise Parked("no first message before the owner has approved a template")
+        elif e["kind"] == "task.outreach" and self.needs_template() and not [t for t in self.store.get("templates", []) if t["product"] == p.get("product")]:
+            raise Parked(f"no first message for {p.get('product')} before the owner has approved a template for it")
+        if e["kind"] == "task.outreach" and self.store.one("select id from messages where lead=? and direction='in'", p.get("lead_id")):
+            return self.trace(e, "runtime", 0, None, None, {}, "this team already wrote to us; no first message", [])
         if e["kind"] in ("mail.received", "followup.due") and self.policy.opted_out(p.get("from_person") or p.get("person")):
             lead = p.get("lead_id")
             person = p.get("from_person") or p.get("person")
