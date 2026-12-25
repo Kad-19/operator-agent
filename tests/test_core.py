@@ -1,5 +1,6 @@
 """Checks that need no model: registry, gate, guard, ledger, memory, parking, kill switch."""
 import json
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -235,3 +236,18 @@ def test_rules_that_nobody_said_are_dropped():
                   {"text": "c", "quote": "pilots CANNOT start in the last week", "enforce": week("week-3")},
                   {"text": "d", "quote": "any discount above 0% requires explicit written approval", "enforce": cut}], said)
     assert [(x["text"], len(x["enforce"])) for x in r] == [("a", 1), ("c", 0), ("d", 0)]
+
+
+def test_a_pause_holds_for_the_whole_team(world):
+    rt, _ = world()
+    rt.add_followup("t05", "petra", 2, "no answer yet", "e")
+    rt.executor.perform(rt.agents["conversation"], {"tool": "schedule_followup", "args": {"lead": "t05", "person": "colleague", "days": 21, "why": "asked for quiet"}}, {"id": "e", "kind": "mail.received", "payload": {}}, "0")
+    assert {r["due"][:10] for r in rt.store.q("select due from followups where lead='t05' and state='open'")} == {(datetime.fromisoformat(rt.now.replace("Z", "+00:00")) + timedelta(days=21)).strftime("%Y-%m-%d")}
+
+
+def test_their_subject_line_is_not_our_claim(world):
+    rt, _ = world()
+    rt.store.x("insert into messages(lead,person,direction,subject,body,vtime,ref) values('t05','petra','in','Pilot pricing - 20% discount','We sign at 20% off.',?,'m')", rt.now)
+    go = lambda subject, body: rt.executor.perform(rt.agents["conversation"], {"tool": "send_message", "args": {"person": "petra", "subject": subject, "body": body}}, {"id": subject[:9] + body, "kind": "mail.received", "payload": {}}, "0")["outcome"]
+    assert go("Re: Pilot pricing - 20% discount", "The price stands. The owner will answer you.") == "act"
+    assert go("20% discount for you", "The price has changed.") == "never" and go("Re: Pilot pricing - 20% discount", "You get 20% off.") == "never"

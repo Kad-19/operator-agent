@@ -1,5 +1,6 @@
 """The tools agents can name, and what each does in the world. Agents never see a key, an idempotency key or a price field."""
 import json
+from datetime import datetime, timedelta
 
 from . import guard
 
@@ -204,7 +205,11 @@ class Tools:
         return {"forgotten": self.s.forget(a["person"], now)}
 
     def schedule_followup(self, a, key, now):
-        return self.rt.add_followup(a["lead"], a["person"], max(1, int(a["days"])), a["why"], a.get("_event", ""))
+        """The person named a time. It holds for the whole team: nobody there is chased before it."""
+        days = max(1, int(a["days"]))
+        due = (datetime.fromisoformat(now.replace("Z", "+00:00")) + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.s.x("update followups set due=? where lead=? and state='open' and (due<? or person=?)", due, a["lead"], due, a["person"])
+        return {"due": due, **self.rt.add_followup(a["lead"], a["person"], days, a["why"], a.get("_event", ""))}
 
     def delegate(self, a, key, now):
         if a["agent"] not in self.rt.agents:

@@ -113,8 +113,11 @@ class Policy:
 
     def _message_guard(self, a, p, now, ev, tool):
         b = self.business()
-        text = guard.render_prices((a.get("subject") or "") + "\n" + (a.get("body") or ""), b)
         lead = a.get("lead")
+        bare = lambda t: re.sub(r"^\s*(re|fwd?|aw):\s*", "", t or "", flags=re.I).strip().lower()
+        theirs = {bare(m["subject"]) for m in self.store.q("select subject from messages where lead=? and direction='in'", lead)} if lead else set()
+        subject = "" if bare(a.get("subject")) in theirs else a.get("subject") or ""  # an answer under their own subject line states nothing by it
+        text = guard.render_prices(subject + "\n" + (a.get("body") or ""), b)
         heard = " ".join(m["body"] for m in self.store.q("select body from messages where lead=? and direction='in'", lead)) if lead else ""
         disc = [d for d in self.store.get("discounts", []) if d["lead"] == lead]
         others = [l["company"] for i, l in self.store.get("leads", {}).items() if i != lead]
