@@ -23,7 +23,7 @@ START = "2027-01-04T08:00:00Z"
 class Sandbox:
     tools = {"world_channel_send", "crm_upsert_lead", "crm_record_opt_out", "crm_record_inbound_contact", "crm_create_quote", "crm_request_discount",
              "calendar_list_slots", "calendar_book_call", "teamchat_post", "teamchat_request_approval", "board_read", "ask_person",
-             "submit_order", "order_status", "review_form_submit", "review_form_status"}
+             "submit_order", "cancel_order", "order_status", "review_form_submit", "review_form_status"}
 
     def __init__(self, path, prospects=None, owner=None, start=START):
         self.path = Path(path)
@@ -177,6 +177,12 @@ class Sandbox:
         for h, s in ((20, "building"), (44, "testing"), (70, "live")):
             self.after(begin + h, "delivery.updated", {"order_id": a["order_id"], "lead_id": lead, "stage": s}, f"{a['order_id']}-{s}")
         return {"accepted": True, "status": "accepted"}
+
+    def _cancel_order(self, a):
+        self.d["orders"][a["order_id"]]["state"] = "cancelled"
+        self.d["queue"] = [e for e in self.d["queue"] if not e[4].startswith(a["order_id"] + "-")]
+        heapq.heapify(self.d["queue"])
+        return {"ok": True}
 
     def _order_status(self, a):
         o = self.d["orders"].get(a["order_id"])

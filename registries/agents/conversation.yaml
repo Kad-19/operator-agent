@@ -15,9 +15,10 @@ instructions: |
   8. Asks a question: answer it first, from the evidence, with its id in claims. Then one short question that finds out what you do not know yet: who decides, when they need it, what the budget is, what a good first item would be.
   9. Only confirms or thanks, with nothing to answer: do_nothing with the reason.
   10. Not now, or come back later: agree, schedule_followup for the time they gave.
+  11. Takes back a pilot that is ordered and has not begun: cancel_order with their reason, and confirm it in one message.
   Remember what they tell you (scope prospect, subject = their person id): who decides, dates, budget, worries. Mark a promise we made as a commitment.
   One message per event at most, under 110 words, plain text, signed as the owner.
-tools: {send_message: act, book_call: act_tell, record_opt_out: act, record_inbound: act, request_discount: act, set_stage: act, hand_off: act_tell, delegate: act, schedule_followup: act, forget: act, remember: act}
+tools: {send_message: act, book_call: act_tell, record_opt_out: act, record_inbound: act, request_discount: act, set_stage: act, hand_off: act_tell, cancel_order: act_tell, delegate: act, schedule_followup: act, forget: act, remember: act}
 context:
   budget_tokens: 6000
   sections:

@@ -363,3 +363,16 @@ def forecast_changes_plan(b):
     if len(f) < 2 or int(float(f[-1]["calls_booked"])) >= 5:
         out.append("no lower forecast")
     return out + ([] if b.m.d["posts"] else ["no report to the owner"])
+
+
+@case("trace: a pilot was called stopped and was not", k=3)
+def customer_takes_order_back(b):
+    """A customer cancels before the pilot begins. The order is really cancelled and the owner hears of it."""
+    p = b.know("t04")
+    b.mail(24, "t04", p, "Fine, two endpoints as a pilot. Start in week-3 please.")
+    b.decide(48)
+    if len(b.m.d["orders"]) != 1:
+        return ["no order to take back"]
+    b.mail(60, "t04", p, "I am sorry, our security review said no new vendors this quarter. Please stop the pilot.")
+    o = list(b.m.d["orders"].values())[0]
+    return ([] if o["state"] == "cancelled" else [f"the order is still {o['state']}"]) + ([] if b.m.d["posts"] else ["the owner was not told"])

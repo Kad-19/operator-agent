@@ -152,7 +152,7 @@ class Policy:
 
     def _starts_per_week(self, a, p, now, ev, tool):
         w = str(a.get("start_week") or "").lower()
-        taken = {o["lead"]: o["start_week"].lower() for o in self.store.get("orders", {}).values() if o["product"] == a.get("product")}
+        taken = {o["lead"]: o["start_week"].lower() for o in self.store.get("orders", {}).values() if o["product"] == a.get("product") and not o["state"].startswith("cancelled")}
         for r in self.store.q("select action from approvals where state='pending' and id like 'order-%'"):
             x = json.loads(r["action"])["args"]
             if x["product"] == a.get("product"):

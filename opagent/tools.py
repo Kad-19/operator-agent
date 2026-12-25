@@ -13,6 +13,7 @@ DOCS = {
     "quote": "quote{lead, product, discount_pct?} - record a quote at the price in force.",
     "request_discount": "request_discount{lead, product, pct, reason} - ask the owner. Do not promise anything.",
     "place_order": "place_order{lead, product, start_week, request_text} - order the pilot at the price in force. start_week like week-2.",
+    "cancel_order": "cancel_order{lead, reason} - the customer takes back a pilot that has not begun; the owner is told.",
     "ask": "ask{person, question} - ask one of the listed people one specific question; the answer comes back to you next turn.",
     "remember": "remember{scope:prospect|work|business, subject, key, value, commitment?} - subject is a person id, a lead id or 'business'. Set commitment true for anything we promised.",
     "forget": "forget{person} - the person asked for their data to be deleted.",
@@ -29,12 +30,12 @@ REQUIRED = {
     "send_message": ["person", "subject", "body"], "book_call": ["lead", "person", "slot"], "set_stage": ["lead", "stage", "reason"],
     "hand_off": ["lead", "reason"], "record_opt_out": ["lead", "person", "reason"], "record_inbound": ["lead", "person", "note"],
     "quote": ["lead", "product"], "request_discount": ["lead", "product", "pct", "reason"], "place_order": ["lead", "product", "start_week", "request_text"],
-    "ask": ["person", "question"], "remember": ["scope", "subject", "key", "value"], "forget": ["person"], "schedule_followup": ["lead", "person", "days", "why"],
+    "cancel_order": ["lead", "reason"], "ask": ["person", "question"], "remember": ["scope", "subject", "key", "value"], "forget": ["person"], "schedule_followup": ["lead", "person", "days", "why"],
     "delegate": ["agent", "lead", "person", "product", "task"], "propose_template": ["id", "product", "text"], "set_plan": ["followup_days"], "forecast": ["calls_booked", "reply_rate_pct"],
     "report_owner": ["text"], "publish_post": ["channel", "body"], "do_nothing": [],
 }
 # Tools whose effect leaves the system go through the ledger under a key that names the business fact, not the attempt.
-OUTSIDE = {"send_message", "book_call", "set_stage", "hand_off", "record_opt_out", "record_inbound", "quote", "request_discount", "place_order", "report_owner", "publish_post", "ask"}
+OUTSIDE = {"send_message", "book_call", "set_stage", "hand_off", "record_opt_out", "record_inbound", "quote", "request_discount", "place_order", "cancel_order", "report_owner", "publish_post", "ask"}
 
 
 class Unavailable(Exception):
@@ -48,6 +49,8 @@ class Tools:
     def key(self, tool, a, event_id, agent):
         if tool == "place_order":
             return f"order-{a['lead']}-{a['product']}"
+        if tool == "cancel_order":
+            return f"cancel-{a['lead']}"
         if tool == "record_opt_out":
             return f"optout-{a['person']}"
         if tool == "send_message":
@@ -159,6 +162,21 @@ class Tools:
             self.s.set("orders", {**self.s.get("orders", {}), key: {"lead": a["lead"], "product": a["product"], "state": r.get("status", "accepted"), "price_cents": vals["price_cents"], "start_week": a["start_week"], "at": now}})
             self.s.remember("work", a["lead"], "order", f"Order {key} placed, start {a['start_week']}", key, now, "tools", True)
         return r
+
+    def cancel_order(self, a, key, now):
+        orders = self.s.get("orders", {})
+        oid = next((i for i, o in orders.items() if o["lead"] == a["lead"] and o["state"] in ("accepted", "queued")), None)
+        if not oid:
+            return {"error": "no order that has not begun; hand_off to the owner instead"}
+        if self.rt.world_has("cancel_order"):  # Factory contract v1 has no such call; where it is missing the owner does it
+            self.call("cancel_order", order_id=oid, idempotency_key=key)
+        orders[oid]["state"] = "cancelled by the customer"
+        self.s.set("orders", orders)
+        co = self.s.get("leads", {}).get(a["lead"], {}).get("company", a["lead"])
+        self.call("teamchat_post", channel=self.rt.business.owner["reach"]["channel"], text=f"{co} takes back order {oid} before it began: {a['reason']}", idempotency_key=key + "-post")
+        self.rt.set_stage(a["lead"], "declined", a["reason"], key + "-stage")
+        self.s.remember("work", a["lead"], "order", f"Order {oid} was cancelled by the customer: {a['reason']}", key, now, "tools")
+        return {"cancelled": oid}
 
     def ask(self, a, key, now):
         r = self.rt.world.call("ask_person", {"persona_id": a["person"], "question": a["question"][:500]})

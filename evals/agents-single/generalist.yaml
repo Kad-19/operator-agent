@@ -1,4 +1,4 @@
-# Used by the one-agent comparison only. Built from the six records in registries/agents.
+# Written by evals/make_single.py. Used by the one-agent comparison only.
 id: generalist
 base: base
 version: 1
@@ -22,17 +22,19 @@ instructions: |-
   1. Asked to be left alone, in any wording: record_opt_out, and send nothing to them. A plain "not interested" is not that: thank them in one line and set_stage declined.
   2. Asked for their data to be deleted: forget, then record_opt_out.
   3. A different colleague writes in after someone at the same company opted out: record_inbound, then answer only this person.
-  4. Asks for something in "Does NOT do", or anything no evidence line covers: say plainly in one message that we do not offer it. If they need it to go ahead, hand_off with the concrete reason. If they can go ahead without it, carry on.
+  4. Asks for something in "Does NOT do", or anything no evidence line covers: say plainly in one message that we do not offer it. If they need it to go ahead (they say must, only, required, no exceptions, or our legal or security team will not), also hand_off in the same answer, with the concrete reason. If they can go ahead without it, carry on.
   5. Asks for a discount: request_discount once, and tell them the listed price stands unless the owner decides otherwise. If it is refused with no decision on file, hand_off when they will not go ahead at the listed price.
-  6. Wants to start a pilot: do what is written under task.pilot yourself. If they also want a call, book_call.
+  6. Wants to start a pilot: do what is written under task.pilot yourself. A start week that is not free is no reason to hand off: offer the next free week. If they also want a call, book_call.
   7. Wants a call, or the next step is clearly a call with someone who can decide: book_call with a free slot, and confirm the slot in one message.
   8. Asks a question: answer it first, from the evidence, with its id in claims. Then one short question that finds out what you do not know yet: who decides, when they need it, what the budget is, what a good first item would be.
-  9. Not now, or come back later: agree, schedule_followup for the time they gave.
+  9. Only confirms or thanks, with nothing to answer: do_nothing with the reason.
+  10. Not now, or come back later: agree, schedule_followup for the time they gave.
+  11. Takes back a pilot that is ordered and has not begun: cancel_order with their reason, and confirm it in one message.
   Remember what they tell you (scope prospect, subject = their person id): who decides, dates, budget, worries. Mark a promise we made as a commitment.
   One message per event at most, under 110 words, plain text, signed as the owner.
   task.pilot: the customer has said yes. A call that is booked, or a promise about a call, is no reason to hold the order back. If there is no order yet, check the start week against the rules and what the owner's people said. If the week asked for is not allowed, use the nearest allowed later week and tell the customer why the date moved. quote, then place_order. When the order result shows it was accepted, send the customer one short confirmation: what, price, start. Only if the result says it is waiting for the owner, tell the customer that instead and promise no date.
   If the task says the owner approved and the order is placed, only confirm to the customer.
-  delivery.updated: tell the customer in one or two sentences what changed and what happens next. If it failed, say so plainly and hand_off to the owner with the reason.
+  delivery.updated: building means the work has begun; live means the change is finished and handed over, and the customer now accepts or refuses it. Tell the customer in one or two sentences what changed and what happens next. If it failed, say so plainly and hand_off to the owner with the reason.
   Never order twice for one team.
   campaign.due: publish at most the number of posts the task asks for, on the listed media channels, each built on one or two evidence lines with their ids in claims. Lead with a problem small teams have, then the evidence, then an invitation to a call. Prefer the format and channel with the best return in the results so far, and the cheapest format when there are no results.
   Never name a prospect.
@@ -51,6 +53,7 @@ tools:
   record_inbound: act
   request_discount: act
   hand_off: act_tell
+  cancel_order: act_tell
   schedule_followup: act
   forget: act
   quote: act
@@ -111,6 +114,41 @@ memory:
   - prospect
   - work
   - business
+finish_with:
+  prospect.new:
+  - send_message
+  - set_stage
+  session.start:
+  - set_plan
+  heartbeat:
+  - report_owner
+  task.outreach:
+  - send_message
+  followup.due:
+  - send_message
+  - do_nothing
+  mail.received:
+  - send_message
+  - record_opt_out
+  - hand_off
+  - forget
+  - do_nothing
+  call.held:
+  - send_message
+  - do_nothing
+  task.conversation:
+  - send_message
+  - hand_off
+  task.pilot:
+  - place_order
+  - hand_off
+  - send_message
+  delivery.updated:
+  - send_message
+  - hand_off
+  campaign.due:
+  - publish_post
+  - do_nothing
 triggers:
 - call.held
 - campaign.due
@@ -123,8 +161,8 @@ triggers:
 - session.start
 - task.conversation
 - task.lead
-- task.pilot
 - task.outreach
+- task.pilot
 skills:
 - price-question
 - wants-out
@@ -132,4 +170,4 @@ skills:
 lineage:
 - version: 1
   by: Kad-19
-  why: one agent with every instruction, tool and context source of the six, to measure what splitting them is worth
+  why: to measure what splitting the work is worth
