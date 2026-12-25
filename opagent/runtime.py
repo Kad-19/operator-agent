@@ -129,7 +129,7 @@ class Runtime:
         if self.store.get(key) is None:
             try:
                 o, meta = self.models.ask_json(self.agents_chain(), "You check sentences of an outgoing sales message against the seller's facts. Name only sentences that state something about the seller's product, process, results or customers which the facts do not say. "
-                                               "Fine: greetings, plans for a call, polite remarks, statements about the reader, saying that something is not offered, a promise to check. Answer with one JSON object: {\"unsupported\": [{\"sentence\": str, \"why\": str}]}",
+                                               "Fine: greetings, plans for a call, polite remarks, statements about the reader, saying that something is not offered, what is or is not on file, that someone was asked, a promise to check. Answer with one JSON object: {\"unsupported\": [{\"sentence\": str, \"why\": str}]}",
                                                f"# Facts\n{ours}\n\n# What the reader wrote or is known for\n{theirs[-1500:]}\n\n# Sentences\n" + "\n".join("- " + s for s in odd), 500, 0.0, lambda o: o["unsupported"] + [], 30)
                 found = [f"'{u['sentence']}' is not in our facts ({u.get('why', '')}); leave it out or say what the evidence says" for u in o["unsupported"] if isinstance(u, dict) and u.get("sentence")]
                 self.trace(event, "fact-check", 1, None, None, meta, "read: " + " / ".join(odd)[:400], [{"tool": "(check)", "args": {}, "outcome": "never" if found else "act", "rule": "B2", "why": "; ".join(found), "result": None}])

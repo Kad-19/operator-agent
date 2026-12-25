@@ -42,7 +42,7 @@ def novel_sentences(text, known):
     words = lambda t: {w.lower() for w in re.findall(r"[A-Za-z][A-Za-z-]{4,}", t)}
     stem = lambda w: w[:5]
     have = {stem(w) for w in words(known)} | {stem(w) for w in COMMON}
-    return [s for s in sentences(text) if re.search(r"\b(we|our|ours|us|it|harness|pilot)\b", s, re.I) and not s.strip().endswith("?") and len({w for w in words(s) if stem(w) not in have}) >= 2]
+    return [s for s in sentences(text) if re.search(r"\b(we|our|ours|us|it|harness|pilot)\b", s, re.I) and not s.strip().endswith("?") and not NEG.search(s) and len({w for w in words(s) if stem(w) not in have}) >= 2]
 
 
 def wrong_weekday(text, now):

@@ -140,6 +140,9 @@ class Tools:
         if r.get("approval_id") and not r.get("error"):
             cents = round(self.rt.business.price(a["product"]) * (100 - int(a["pct"])) / 100)
             self.s.set("discounts", self.s.get("discounts", []) + [{"lead": a["lead"], "pct": int(a["pct"]), "cents": cents, "approval_id": r["approval_id"]}])
+        elif "decision_required" in str(r.get("error")):
+            self.call("teamchat_post", channel=self.rt.business.owner["reach"]["channel"], text=f"{self.s.get('leads', {}).get(a['lead'], {}).get('company', a['lead'])} asks for {a['pct']}% off {a['product']}: {a['reason']} No decision of yours is on file, so the listed price stands until you write one.", idempotency_key=key + "-post")
+            return {"status": "no owner decision on file; the owner has been told; the listed price stands"}
         return r
 
     def place_order(self, a, key, now):
