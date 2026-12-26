@@ -217,6 +217,15 @@ def test_a_call_nobody_booked_is_not_called_booked(world):
     assert [x["body"] for x in m.d["sent"]] == ["Does Tuesday suit you for a call?"]
 
 
+def test_customer_hears_that_a_call_is_being_processed(world):
+    book = ("book_call", {"lead": "t05", "person": "petra", "slot": "2027-01-05T10:00"})
+    say = lambda b: ("send_message", {"person": "petra", "subject": "Re", "body": b})
+    rt, m = world(act(book, say("I have booked the call.")), act(book, say("I am looking into a time and will confirm it soon.")),
+                  owner={"faults": [{"tools": ["calendar_book_call"], "from_h": 0, "to_h": 60}]})
+    mail(rt, "Can we talk?")
+    assert [x["body"] for x in m.d["sent"]] == ["I am looking into a time and will confirm it soon."]
+
+
 def test_waiting_for_the_owner_is_said_only_after_asking(world):
     rt, m = world({"sentences": []}, {"sentences": []})
     e = {"id": "p", "kind": "task.pilot", "payload": {"lead_id": "t05"}}

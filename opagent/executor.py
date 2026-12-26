@@ -86,7 +86,7 @@ class Executor:
                     r = self._res(x["tool"], x["args"], "never", "one-voice", "the pilot agent writes to this customer about the order; no second message", None)
                 elif x["tool"] == "send_message" and failed:
                     r = self._res(x["tool"], x["args"], "never", "facts-first", f"held back: {failed} did not happen, so a message about it would be untrue", None)
-                elif x["tool"] == "send_message" and late:
+                elif x["tool"] == "send_message" and late and turn == 0:  # written before the outcome was known; a later one is judged by its words (rule B8)
                     r = self._res(x["tool"], x["args"], "never", "facts-first", f"held back: the service has not confirmed {late} yet. It is tried again by itself, and you are woken when it is done. Say only that it is being processed and that you will confirm", None)
                 else:
                     r = self.perform(a, x, event, f"{turn}.{i}")
