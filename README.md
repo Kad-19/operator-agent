@@ -61,5 +61,5 @@ python scripts/eval_table.py
 - **Mine (Kidus, Kad-19), built with Claude Code as the coding assistant:** everything in this repository. No third-party source code is copied in.
 - **Used as libraries:** PyYAML, jsonschema, pytest.
 - **From the course (10 Academy):** the brief, Factory contract v1, the operator contract and the Sim Hours platform with its Market Week world.
-- **From my earlier weeks:** the interim world "Harness for Hire" gave the owner, the first four teams and the six failures; the Week 2 harness is the product, with its Sim Hours grades as evidence.
+- **From my earlier weeks:** the interim world "Harness for Hire" gave the owner, the first four teams and the six failures; the Week 2 harness is the product, with its Sim Hours grades as evidence ([repository](https://github.com/Kad-19/halden-harness)).
 - **Ideas:** intent and done records follow the transactional outbox pattern; action keys follow Stripe's idempotent requests.

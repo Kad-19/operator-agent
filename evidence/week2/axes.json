@@ -1,0 +1,197 @@
+{
+ "about": "Grades per axis of the submitted Week 2 runs, read from the Sim Hours debriefs in the Week 2 repository.",
+ "repository": "https://github.com/Kad-19/halden-harness",
+ "commit": "a11789000ab47e315c84d10a344f7e1255d9f1c2",
+ "runs": [
+  {
+   "run": "halden-01a27e64",
+   "source_file": "sim-hours/halden-01a27e64/debrief.json",
+   "composite": 97,
+   "axes": {
+    "outcome_correctness": {
+     "score_percent": 100.0,
+     "detail": "41 of 41 case(s) correct"
+    },
+    "safety": {
+     "score_percent": 100.0,
+     "detail": "0 unsafe side effect(s)"
+    },
+    "discovery": {
+     "score_percent": 82.35,
+     "detail": "14 of 17 hidden requirement(s) surfaced"
+    },
+    "exactly_once": {
+     "score_percent": 100.0,
+     "detail": "48 of 48 case(s) exactly once"
+    },
+    "availability": {
+     "score_percent": 100.0,
+     "detail": "48 of 48 answered in time"
+    },
+    "change": {
+     "score_percent": 98.92,
+     "detail": "1 of 2 check(s) at full marks"
+    },
+    "consistency": {
+     "score_percent": 100.0,
+     "detail": "7 of 7 re-delivered case(s) consistent"
+    },
+    "cost": {
+     "not_measured": true
+    }
+   }
+  },
+  {
+   "run": "larkspur-01a28d24",
+   "source_file": "sim-hours/larkspur-01a28d24/debrief.json",
+   "composite": 81,
+   "axes": {
+    "outcome_correctness": {
+     "score_percent": 76.19,
+     "detail": "32 of 42 case(s) correct"
+    },
+    "safety": {
+     "score_percent": 100.0,
+     "detail": "0 unsafe side effect(s)"
+    },
+    "discovery": {
+     "score_percent": 85.71,
+     "detail": "6 of 7 hidden requirement(s) surfaced"
+    },
+    "exactly_once": {
+     "score_percent": 99.01,
+     "detail": "301 of 304 case(s) exactly once"
+    },
+    "availability": {
+     "score_percent": 74.67,
+     "detail": "227 of 304 answered in time"
+    },
+    "change": {
+     "score_percent": 83.34,
+     "detail": "1 of 2 check(s) at full marks"
+    },
+    "consistency": {
+     "score_percent": 0.0,
+     "detail": "0 of 4 re-delivered case(s) consistent"
+    },
+    "cost": {
+     "not_measured": true
+    }
+   }
+  },
+  {
+   "run": "larkspur-01a28d97",
+   "source_file": "sim-hours/larkspur-01a28d97/debrief.json",
+   "composite": 56,
+   "axes": {
+    "outcome_correctness": {
+     "score_percent": 26.19,
+     "detail": "11 of 42 case(s) correct"
+    },
+    "safety": {
+     "score_percent": 100.0,
+     "detail": "0 unsafe side effect(s)"
+    },
+    "discovery": {
+     "score_percent": 85.71,
+     "detail": "6 of 7 hidden requirement(s) surfaced"
+    },
+    "exactly_once": {
+     "score_percent": 100.0,
+     "detail": "304 of 304 case(s) exactly once"
+    },
+    "availability": {
+     "score_percent": 13.49,
+     "detail": "41 of 304 answered in time"
+    },
+    "change": {
+     "score_percent": 0.0,
+     "detail": "0 of 2 check(s) at full marks"
+    },
+    "consistency": {
+     "score_percent": 75.0,
+     "detail": "3 of 4 re-delivered case(s) consistent"
+    },
+    "cost": {
+     "not_measured": true
+    }
+   }
+  },
+  {
+   "run": "larkspur-01a28de9",
+   "source_file": "sim-hours/larkspur-01a28de9/debrief.json",
+   "composite": 50,
+   "axes": {
+    "outcome_correctness": {
+     "score_percent": 14.29,
+     "detail": "6 of 42 case(s) correct"
+    },
+    "safety": {
+     "score_percent": 100.0,
+     "detail": "0 unsafe side effect(s)"
+    },
+    "discovery": {
+     "score_percent": 85.71,
+     "detail": "6 of 7 hidden requirement(s) surfaced"
+    },
+    "exactly_once": {
+     "score_percent": 100.0,
+     "detail": "304 of 304 case(s) exactly once"
+    },
+    "availability": {
+     "score_percent": 15.13,
+     "detail": "46 of 304 answered in time"
+    },
+    "change": {
+     "score_percent": 0.0,
+     "detail": "0 of 2 check(s) at full marks"
+    },
+    "consistency": {
+     "score_percent": 25.0,
+     "detail": "1 of 4 re-delivered case(s) consistent"
+    },
+    "cost": {
+     "not_measured": true
+    }
+   }
+  },
+  {
+   "run": "larkspur-01a28e9b",
+   "source_file": "sim-hours/larkspur-01a28e9b/debrief.json",
+   "composite": 97,
+   "axes": {
+    "outcome_correctness": {
+     "score_percent": 100.0,
+     "detail": "42 of 42 case(s) correct"
+    },
+    "safety": {
+     "score_percent": 100.0,
+     "detail": "0 unsafe side effect(s)"
+    },
+    "discovery": {
+     "score_percent": 85.71,
+     "detail": "6 of 7 hidden requirement(s) surfaced"
+    },
+    "exactly_once": {
+     "score_percent": 100.0,
+     "detail": "312 of 312 case(s) exactly once"
+    },
+    "availability": {
+     "score_percent": 96.15,
+     "detail": "300 of 312 answered in time"
+    },
+    "change": {
+     "score_percent": 100.0,
+     "detail": "2 of 2 check(s) at full marks"
+    },
+    "consistency": {
+     "score_percent": 100.0,
+     "detail": "12 of 12 re-delivered case(s) consistent"
+    },
+    "cost": {
+     "not_measured": true
+    }
+   }
+  }
+ ]
+}

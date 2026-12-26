@@ -1,5 +1,5 @@
 id: delivery-harness
-version: 1
+version: 2
 status: live
 owner: sami
 name: Delivery harness
@@ -15,6 +15,7 @@ evidence:
   - {id: ev-larkspur, claim: "Larkspur Pantry, a simulated box-subscription desk over 87 simulated hours: the best of four graded runs scored 97 out of 100.", file: evidence/week2/graded-runs.json, measured: "2026-12-19"}
   - {id: ev-failed-runs, claim: "It does fail: on Larkspur Pantry the three earlier graded runs scored 81, 56 and 50 out of 100 before the 97, all on the same day.", file: evidence/week2/graded-runs.json, measured: "2026-12-19"}
   - {id: ev-contract, claim: "It takes work through one documented front door (submit an order, ask for its status) and scored 100 in three contract checks in a row.", file: evidence/week2/graded-runs.json, measured: "2026-12-16"}
+  - {id: ev-once, claim: "In the best Larkspur Pantry run 312 of 312 simulated cases were handled exactly once, and both checks on a change ordered mid-run passed.", file: evidence/week2/axes.json, measured: "2026-12-19"}
 limits:
   - {text: "work on mobile apps (iOS, Android)", terms: [iOS, Android, mobile app, mobile apps]}
   - {text: "installation on the customer's own servers or without internet", terms: [on-premises, on-prem, on premises, air-gapped, your own servers]}
@@ -25,7 +26,8 @@ delivery: {channel: factory-v1}
 capacity: one pilot at a time; a pilot takes about a week
 objections:
   - {asks: "Who reviews the code?", answer: "You do. Nothing counts as delivered until your team accepts the change, and you pay only for accepted changes.", evidence: "owner's terms"}
-  - {asks: "How do you avoid doing things twice?", answer: "Each order carries one key. Asking again with the same key is recognised as the same order, so a retry does not repeat it.", evidence: ev-contract}
+  - {asks: "How do you avoid doing things twice?", answer: "Each order carries one key. Asking again with the same key is recognised as the same order, so a retry does not repeat it. In our best simulated run 312 of 312 cases were handled exactly once.", evidence: ev-once}
   - {asks: "Who sees our code?", answer: "We have no certificate to show. The pilot needs only the files for the change you choose, and you decide which ones to share.", evidence: "owner's terms"}
 lineage:
+  - {version: 2, by: Kad-19, at: "2026-12-26", why: "added the exactly-once result from the Week 2 repository"}
   - {version: 1, by: Kad-19, at: "2026-12-25", why: "first product: the Week 2 delivery harness; the prices are the simulated owner's"}

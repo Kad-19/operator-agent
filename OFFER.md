@@ -4,7 +4,7 @@ Written from `registries/products/` by `scripts/registry_docs.py`. Owner: Sami O
 
 **Goal:** Eight qualified calls booked in four weeks. A call counts when the person who can decide is in it or is brought into it.
 
-## Delivery harness (`delivery-harness`, version 1, live)
+## Delivery harness (`delivery-harness`, version 2, live)
 
 One small written change to your software at a time, built, tested and handed to you as a release you accept or refuse.
 
@@ -21,6 +21,7 @@ One small written change to your software at a time, built, tested and handed to
 - `ev-larkspur`: Larkspur Pantry, a simulated box-subscription desk over 87 simulated hours: the best of four graded runs scored 97 out of 100. ([evidence/week2/graded-runs.json](evidence/week2/graded-runs.json))
 - `ev-failed-runs`: It does fail: on Larkspur Pantry the three earlier graded runs scored 81, 56 and 50 out of 100 before the 97, all on the same day. ([evidence/week2/graded-runs.json](evidence/week2/graded-runs.json))
 - `ev-contract`: It takes work through one documented front door (submit an order, ask for its status) and scored 100 in three contract checks in a row. ([evidence/week2/graded-runs.json](evidence/week2/graded-runs.json))
+- `ev-once`: In the best Larkspur Pantry run 312 of 312 simulated cases were handled exactly once, and both checks on a change ordered mid-run passed. ([evidence/week2/axes.json](evidence/week2/axes.json))
 
 **What it does not do**
 
@@ -35,7 +36,7 @@ One small written change to your software at a time, built, tested and handed to
 **Answers to common questions**
 
 - *Who reviews the code?* You do. Nothing counts as delivered until your team accepts the change, and you pay only for accepted changes. (owner's terms)
-- *How do you avoid doing things twice?* Each order carries one key. Asking again with the same key is recognised as the same order, so a retry does not repeat it. (ev-contract)
+- *How do you avoid doing things twice?* Each order carries one key. Asking again with the same key is recognised as the same order, so a retry does not repeat it. In our best simulated run 312 of 312 cases were handled exactly once. (ev-once)
 - *Who sees our code?* We have no certificate to show. The pilot needs only the files for the change you choose, and you decide which ones to share. (owner's terms)
 
 ## Spec review (`spec-review`, version 1, live)

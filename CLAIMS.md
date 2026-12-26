@@ -10,6 +10,7 @@ Each claim names the file that shows it. A number without a file is not claimed.
 | Larkspur Pantry: best of four graded runs 97 of 100, over 87 simulated hours | same file |
 | It fails: the three runs before that scored 81, 56 and 50 | same file |
 | Contract check: 100 in three checks in a row | same file |
+| Best Larkspur run: 312 of 312 cases handled exactly once, 2 of 2 change checks | [evidence/week2/axes.json](evidence/week2/axes.json) |
 | A sample spec review with nine questions and five tests | [evidence/spec-review/sample-review.md](evidence/spec-review/sample-review.md) |
 
 The grades were read from my own runs on the Sim Hours platform; the file lists the run ids, so they can be looked up there.
@@ -32,7 +33,8 @@ The grades were read from my own runs on the Sim Hours platform; the file lists 
 - **The owner is simulated too.** Approvals in the sales week come from `market/owner_script.yaml`, not from a person reading each request.
 - **"Call held" means the simulated calendar passed the time.** No call took place.
 - **The real Week 2 harness was not called.** A stand-in with the same front door (submit an order, ask its status) plays it, so a pilot marked `live` or `delivered` shows the hand-off, not a real delivery.
-- **The Week 2 results are listed from the platform.** The Week 2 repository is not linked here, so its raw traces are not in this one.
+- **The Week 2 results are copies.** `evidence/week2/` holds the grades; the full debriefs are in [halden-harness](https://github.com/Kad-19/halden-harness) at the commit named in `axes.json`. That repository has no debrief for the Halden run that scored 94, so that figure rests on the platform's list alone.
+- **The product is proven on less than it sells.** Its results come from two simulated help desks that it built itself. It has not changed a customer's existing code. The app for Larkspur Pantry was written by a coding assistant working through the harness, and its token use was not metered. Platform outages also lowered the runs that scored 56 and 50.
 - **Exactly once depends on the other side.** If a service accepts a request, loses the answer and also ignores our key, a repeat is possible. We look the action up first, and that needs a service that can be asked.
 - **The second reader that checks claims is a model.** It can miss an invented claim or block a true one. The checks for price, opt-out, kill switch and approval are code.
 - **The models are free-tier and small.** They gave different answers to the same case in repeated tries; the failed tries are listed in `evals/RESULTS.md`.
