@@ -226,6 +226,12 @@ def test_customer_hears_that_a_call_is_being_processed(world):
     assert [x["body"] for x in m.d["sent"]] == ["I am looking into a time and will confirm it soon."]
 
 
+def test_corrected_discount_request_has_its_own_key(world):
+    rt, _ = world()
+    key = lambda p: rt.tools.key("request_discount", {"lead": "t05", "product": p, "pct": 20}, "m1", "conversation")
+    assert key("spec-review") != key("delivery-harness")
+
+
 def test_waiting_for_the_owner_is_said_only_after_asking(world):
     rt, m = world({"sentences": []}, {"sentences": []})
     e = {"id": "p", "kind": "task.pilot", "payload": {"lead_id": "t05"}}

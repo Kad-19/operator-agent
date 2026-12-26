@@ -82,11 +82,12 @@ class Executor:
             for i, x in enumerate(acts):
                 late = next((r["tool"] for r in results if r["tool"] in ("book_call", "place_order") and kept(r)), None)
                 failed = next((r["tool"] for r in results if r["tool"] in ("book_call", "place_order", "request_discount") and bad(r)), None)
+                # A message written in the first turn did not know the outcome yet. A later one does, and is judged by its words (rule B8).
                 if x["tool"] == "send_message" and to_pilot:
                     r = self._res(x["tool"], x["args"], "never", "one-voice", "the pilot agent writes to this customer about the order; no second message", None)
-                elif x["tool"] == "send_message" and failed:
+                elif x["tool"] == "send_message" and failed and turn == 0:
                     r = self._res(x["tool"], x["args"], "never", "facts-first", f"held back: {failed} did not happen, so a message about it would be untrue", None)
-                elif x["tool"] == "send_message" and late and turn == 0:  # written before the outcome was known; a later one is judged by its words (rule B8)
+                elif x["tool"] == "send_message" and late and turn == 0:
                     r = self._res(x["tool"], x["args"], "never", "facts-first", f"held back: the service has not confirmed {late} yet. It is tried again by itself, and you are woken when it is done. Say only that it is being processed and that you will confirm", None)
                 else:
                     r = self.perform(a, x, event, f"{turn}.{i}")

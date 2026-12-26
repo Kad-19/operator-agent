@@ -62,6 +62,8 @@ class Tools:
             return f"ask-{event_id}-{a['person']}-{abs(hash_text(a['question']))}"
         if tool in ("propose_template", "publish_post"):
             return f"{tool}-{event_id}-{a.get('id') or a.get('channel')}"
+        if tool in ("request_discount", "quote"):  # a corrected product is a new request, not a repeat
+            return f"{tool}-{event_id}-{a['lead']}-{a['product']}-{a.get('pct') or ''}"
         return f"{tool}-{event_id}-{a.get('lead') or a.get('channel') or agent}-{a.get('stage') or a.get('pct') or ''}"
 
     def call(self, name, **args):
