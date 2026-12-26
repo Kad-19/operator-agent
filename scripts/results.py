@@ -94,7 +94,7 @@ L += ["", "The delivery channel in the sandbox plays the front door of the Week 
 # cost
 paid = [s for s in steps if s["cost"]]
 tot = lambda rows, k: sum(r["cost"][k] for r in rows)
-L += ["", "## Cost", "", f"Billed: $0 (free tiers). The list price is what the same tokens cost on the paid tier, from `registries/models.yaml`; the Nvidia trial model has no published price and counts as $0.", "",
+L += ["", "## Cost", "", f"Billed: ${tot(paid, 'billed_usd'):.4f}, as reported by the provider per call (free models cost nothing). The list price is what the same tokens cost on the paid tier, from `registries/models.yaml`; the Nvidia trial model has no published price and counts as $0.", "",
       f"Whole run: {tot(paid, 'calls')} model calls, {tot(paid, 'tokens_in'):,} tokens in, {tot(paid, 'tokens_out'):,} out, **${tot(paid, 'list_cost_usd'):.4f}** at list price, ${tot(paid, 'list_cost_usd') / 28:.4f} per simulated day.", "",
       "| Agent | Steps | Model calls | Tokens in | Tokens out | List price | Mean context (tokens) |", "|---|---|---|---|---|---|---|"]
 for a in sorted({s["agent"] for s in paid}):

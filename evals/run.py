@@ -36,7 +36,7 @@ def one(name, k, version, agents, models, fix_on, keep):
     rec = {"case": name, "origin": c["origin"], "version": version, "fix": c["fix"], "fix_on": fix_on if c["fix"] else None, "try": k, "pass": not problems, "problems": problems,
            "model_unavailable": bool(failed) or None, "steps": len(steps), "model_calls": sum(x["calls"] for x in paid), "tokens_in": sum(x["tokens_in"] for x in paid), "tokens_out": sum(x["tokens_out"] for x in paid),
            "list_cost_usd": round(sum(x["list_cost_usd"] for x in paid), 6), "seconds": round(time.time() - t, 1), "models": sorted({s["model"] for s in steps if s["model"]}), "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-    if keep:
+    if keep and steps:
         d = Path(keep) / f"{version}-{name}-{'on' if fix_on else 'off'}-{k}.jsonl"
         d.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(folder / "steps.jsonl", d)

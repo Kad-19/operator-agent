@@ -1,7 +1,17 @@
-# Free tiers only. list_price_per_m is the published paid price in US dollars per million tokens, used to report
-# what the same calls would cost; nothing was billed. Gemini prices: ai.google.dev pricing page, read 2026-12-25.
+# Free tiers, and one paid route that the owner of the repository approved on 2026-12-26. A paid model is skipped once
+# spend_cap_usd is reached, counted over all runs; the billed amount is what the provider reports per call.
+# list_price_per_m is the published paid price in US dollars per million tokens, used to report what the same calls would cost. Gemini prices: ai.google.dev pricing page, read 2026-12-25.
 # The Nvidia endpoint is a free trial endpoint with no published token price, so its list price is recorded as 0.
+spend_cap_usd: 2.00
 models:
+  paid-flash-lite:
+    model: google/gemini-3.5-flash-lite
+    base_url: https://openrouter.ai/api/v1
+    key_env: OpenRouter_Key
+    paid: true
+    rpm: 150
+    timeout_s: 30
+    list_price_per_m: {in: 0.30, out: 2.50}
   flash-lite:
     model: gemini-3.5-flash-lite
     base_url: https://generativelanguage.googleapis.com/v1beta/openai

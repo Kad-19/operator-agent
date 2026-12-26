@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from opagent import guard
+from opagent.models import Models
 from opagent.registry import Business, RegistryError, load_agents, validate
 from opagent.runtime import OPT_OUT, Runtime
 from opagent.sandbox import START, Sandbox
@@ -303,3 +304,17 @@ def test_owner_decision_is_read_when_no_event_brings_it(world):
     state["decided_by"] = "owner"
     rt.deliver("c2", "chat.message", {"text": "Check your requests.", "from_person": "boss"}, START)
     assert len(m.d["orders"]) == 1
+
+
+def test_paid_model_stops_at_the_cap(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPAGENT_SPEND_FILE", str(tmp_path / "spend.jsonl"))
+    m, asked = Models(), []
+
+    def call(name, *_):
+        asked.append(name)
+        return '{"ok": true}', m._paid(name, {"cost": 1.5}), 10, 2
+    monkeypatch.setattr(m, "_call", call)
+    m.cap = 2.0
+    metas = [m.ask_json(["paid-flash-lite", "flash-lite"], "s", "u")[1] for _ in range(3)]
+    assert asked == ["paid-flash-lite", "paid-flash-lite", "flash-lite"]
+    assert [x["billed_usd"] for x in metas] == [1.5, 1.5, 0]

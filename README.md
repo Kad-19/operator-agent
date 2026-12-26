@@ -14,11 +14,12 @@ A small sales team made of agents. It works for one owner, inside the owner's ru
 
 ## Run it
 
-Python 3.11 or newer, and one free Gemini key. The Nvidia key is optional; it is the last fallback.
+Python 3.11 or newer, and one free Gemini key. The OpenRouter key (paid, a few cents per run) and the Nvidia key (last fallback) are optional.
 
 ```bash
 pip install -r requirements.txt
 export Gemini_Key=...        # Google AI Studio, free tier
+export OpenRouter_Key=...    # optional, paid; stops at the cap in registries/models.yaml
 export Nvidia_Key=...        # optional
 python -m pytest -q tests    # no key needed, a few seconds
 ```
@@ -54,7 +55,7 @@ python scripts/eval_table.py
 
 ## Models
 
-`gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`, then `qwen/qwen4-35b-a3b` on Nvidia, all on free tiers. Nothing was billed. `registries/models.yaml` holds the list prices used for the cost figures.
+`gemini-3.5-flash-lite` through OpenRouter, which is paid and stops at a total of $2; then the free tiers of `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` and `qwen/qwen4-35b-a3b` on Nvidia. `registries/models.yaml` holds the prices and the stop, `runs/spend.jsonl` what each call cost. To use free models only, take `paid-flash-lite` out of the chain in `registries/agents/_base.yaml`.
 
 ## Credits
 
