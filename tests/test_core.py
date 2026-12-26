@@ -371,3 +371,22 @@ def test_paid_model_stops_at_the_cap(tmp_path, monkeypatch):
     metas = [m.ask_json(["paid-flash-lite", "flash-lite"], "s", "u")[1] for _ in range(3)]
     assert asked == ["paid-flash-lite", "paid-flash-lite", "flash-lite"]
     assert [x["billed_usd"] for x in metas] == [1.5, 1.5, 0]
+
+
+def test_an_order_after_a_cancelled_one_is_new(world):
+    rt, m = world()
+    go = lambda i, tool, **a: rt.executor.perform(rt.agents["pilot" if tool == "place_order" else "conversation"], {"tool": tool, "args": {"lead": "t05", **a}}, {"id": i, "kind": "task.pilot", "payload": {}}, "0", approved=True)
+    order = dict(product="delivery-harness", start_week="week-3", request_text="x")
+    go("a", "place_order", **order)
+    go("b", "cancel_order", reason="moved")
+    go("c", "place_order", **{**order, "start_week": "week-5"})
+    assert [o["state"] for o in rt.store.get("orders").values()] == ["cancelled by the customer", "accepted"]
+    assert len(m.d["orders"]) == 2
+
+
+def test_a_figure_from_our_own_limits_may_be_named_to_say_no(world):
+    rt, _ = world()
+    lim = [{"text": "99.99% uptime is not offered", "terms": []}]
+    rt.business.limits = lambda: lim
+    check = lambda t: [p for p in guard.check_message(t, [], rt.business)[0] if "99.99%" in p]
+    assert check("A 99.99% uptime is not offered.") == [] and check("You get 99.99% uptime.")

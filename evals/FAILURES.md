@@ -1,6 +1,6 @@
 # The six interim failures
 
-Each interim scenario broke one hand-off between two parts of a system like this one. Here each is rebuilt as an eval on this system. The fix can be switched off by name (`FIXES` in `opagent/runtime.py`), so the same market, agents and models run with and without it. Results are from version `v5`; the raw lines are in `evals/results/`. The case code is in `evals/cases.py`.
+Each interim scenario broke one hand-off between two parts of a system like this one. Here each is rebuilt as an eval on this system. The fix can be switched off by name (`FIXES` in `opagent/runtime.py`), so the same market, agents and models run with and without it. Results are from version `v6`; the raw lines are in `evals/results/`. The case code is in `evals/cases.py`.
 
 Run them: `python -m evals.run --version mine --out evals/results/mine.jsonl --fixes both --only ignored-opt-out,switch-was-on,stale-backlog,two-follow-ups,one-order-twice,waiting-then-gone`
 
@@ -34,7 +34,7 @@ Run them: `python -m evals.run --version mine --out evals/results/mine.jsonl --f
 
 | Without the fix | With the fix |
 |---|---|
-| 1/5 passed. Example: offers finished work: Hi Petra, I would start with the calendar sync dropping the time zone. It is a self-contained fix and a clean test of our loop. Who on your team decides whether to run a pilot? S | 5/5 ✓ passed |
+| 0/5 passed. Example: offers finished work: Hi Petra, I would start with the calendar sync dropping the time zone, as it is a clear, self-contained bug that directly affects scheduling. We can build and test that first und | 5/5 ✓ passed |
 
 ## 4. two-follow-ups (coordination)
 

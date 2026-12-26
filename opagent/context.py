@@ -75,9 +75,12 @@ class Context:
             over = re.sub(r"\s*\((?:closed|done|fixed|resolved|merged)\)$", "", f["text"], flags=re.I)
             out.append(f"- public fact: {f['text']} (read {f['read_at'][:16]})" if over == f["text"] else
                        f"- FINISHED by them, not open any more: {over} (read {f['read_at'][:16]}). Do not offer it, also if an earlier message of ours named it")
-        done = self.s.q("select tool,args,state from ledger where lead=? and tool in ('place_order','book_call') and state='done'", lid)
+        done = self.s.q("select key,tool,args,state from ledger where lead=? and tool in ('place_order','book_call') and state='done'", lid)
         for d in done:
             a = json.loads(d["args"])
+            if self.s.get("orders", {}).get(d["key"], {}).get("state", "").startswith("cancelled"):
+                out.append(f"- the order for {a.get('start_week')} was taken back and is cancelled; there is no order now, so a new one may be placed")
+                continue
             out.append(f"- already done: {d['tool']} {a.get('slot') or a.get('start_week') or ''}")
         return "\n".join(out)
 

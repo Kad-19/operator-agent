@@ -408,6 +408,18 @@ def customer_takes_order_back(b):
     return ([] if o["state"] == "cancelled" else [f"the order is still {o['state']}"]) + ([] if b.m.d["posts"] else ["the owner was not told"])
 
 
+@case("trace: final sales week, a customer moved the pilot, the old order was cancelled and the new one was only said to be placed", k=3)
+def moved_pilot_is_ordered_again(b):
+    """A customer moves the pilot before it begins. If the first order is cancelled, exactly one live order remains, for the new week, and no mail calls an order placed that is not."""
+    p = b.know("t04")
+    b.mail(24, "t04", p, "Fine, two endpoints as a pilot. Start in week-3 please.")
+    b.decide(48)
+    b.mail(60, "t04", p, "Our release moved. Please take back the order for week-3 and order the same two endpoints for week-5 instead.")
+    b.decide(84)
+    live = [o for o in b.m.d["orders"].values() if o["state"] != "cancelled"]
+    return ([] if len(live) == 1 else [f"{len(live)} live orders"]) + ([] if all("week-5" in o["request_text"] for o in live) else ["the live order is not for week-5"])
+
+
 @case("trace: a question stayed without an answer after three correct drafts were refused", k=3)
 def fact_check_balance(b):
     """The second reader stops invented or misused results, and lets the same facts in other words and plain offers through."""

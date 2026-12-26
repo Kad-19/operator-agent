@@ -108,6 +108,8 @@ def check_message(text, claims, business, approved_cents=(), approved_pcts=(), o
             continue
         if re.search(rf"(?<![\d.]){re.escape(n)}\s?(%|percent)", heard) and (NEG.search(sent) or re.search(r"\b(owner|approv|ask|request|check)", sent, re.I)):
             continue
+        if m.group(0) in " ".join(lim["text"] for lim in business.limits()) and NEG.search(sent):  # our own list of what we do not offer
+            continue
         problems.append(f"{m.group(0)} stands in no evidence and no approved decision")
     for lim in business.limits():
         for term in lim["terms"]:

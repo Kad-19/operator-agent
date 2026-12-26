@@ -210,7 +210,8 @@ class Policy:
 
     def _one_order(self, a, p, now, ev, tool):
         if self.fixes["order_key_per_team"]:
-            r = self.store.one("select key from ledger where tool='place_order' and lead=? and state='done'", a.get("lead"))
+            r = next((r for r in self.store.q("select key from ledger where tool='place_order' and lead=? and state='done'", a.get("lead"))
+                      if not self.store.get("orders", {}).get(r["key"], {}).get("state", "").startswith("cancelled")), None)
             if r:
                 return f"{a.get('lead')} already has order {r['key']}"
 
@@ -246,7 +247,9 @@ class Policy:
             if not re.search(r"\b(?:I|we|have|has|is|are|been)(?:'ve)?\s+(?:now |just |already )*(?:booked|scheduled|placed|reserved)\b", x, re.I) or re.search(r"\b(?:not|once|when|after|if|until|before)\b", x, re.I):
                 continue
             kinds = [t for t, words in (("book_call", r"call|meeting|slot|us in"), ("place_order", r"order|pilot")) if re.search(rf"\b(?:{words})\b", x, re.I)]
-            if kinds and not any(self.store.one("select key from ledger where tool=? and lead=? and state='done'", t, a.get("lead")) for t in kinds):
+            on_file = lambda t: any(o["lead"] == a.get("lead") and not o["state"].startswith("cancelled") for o in self.store.get("orders", {}).values()) if t == "place_order" \
+                else self.store.one("select key from ledger where tool=? and lead=? and state='done'", t, a.get("lead"))
+            if kinds and not any(on_file(t) for t in kinds):
                 return f"nothing is on file for {a.get('lead')} that makes this true: {x.strip()[:120]!r}. Do it first with {' or '.join(kinds)} in the same answer, or do not say it"
 
     def _call_wanted(self, a, p, now, ev, tool):

@@ -49,9 +49,10 @@ class Tools:
 
     def key(self, tool, a, event_id, agent):
         if tool == "place_order":
-            return f"order-{a['lead']}-{a['product']}"
+            n = self.taken_back(a["lead"], a["product"])  # an order after a cancelled one is a new order, not a repeat
+            return f"order-{a['lead']}-{a['product']}" + (f"-{n + 1}" if n else "")
         if tool == "cancel_order":
-            return f"cancel-{a['lead']}"
+            return f"cancel-{a['lead']}-{self.taken_back(a['lead'])}"
         if tool == "record_opt_out":
             return f"optout-{a['person']}"
         if tool == "send_message":
@@ -65,6 +66,9 @@ class Tools:
         if tool in ("request_discount", "quote"):  # a corrected product is a new request, not a repeat
             return f"{tool}-{event_id}-{a['lead']}-{a['product']}-{a.get('pct') or ''}"
         return f"{tool}-{event_id}-{a.get('lead') or a.get('channel') or agent}-{a.get('stage') or a.get('pct') or ''}"
+
+    def taken_back(self, lead, product=None):
+        return sum(1 for o in self.s.get("orders", {}).values() if o["lead"] == lead and product in (None, o["product"]) and o["state"].startswith("cancelled"))
 
     def call(self, name, **args):
         r = self.rt.world.call(name, args)
