@@ -28,7 +28,7 @@
 
 ## One agent or several
 
-I built both and ran them on the same cases, market and model ([evals/RESULTS.md](evals/RESULTS.md)). The single agent has every instruction, tool and source.
+Both ran on the same cases, market and model ([evals/RESULTS.md](evals/RESULTS.md)). The single agent has every instruction, tool and source.
 
 | Model | Setup | Tries passed | Model calls | Tokens in |
 |---|---|---|---|---|
@@ -37,14 +37,14 @@ I built both and ran them on the same cases, market and model ([evals/RESULTS.md
 | Gemini Flash-Lite, 23 cases, 3 tries | six agents | 69 of 69 | 162 | 343,825 |
 | | one agent | 69 of 69 | 148 | 526,186 |
 
-**Splitting did not make the answers better.** It cut the tokens read by about a third, for some more calls. I keep it for that and for what code can enforce: outreach cannot place an order. On these cases, one agent behind the same gate would do.
+**Splitting did not make the answers better.** It cut the tokens read by about a third, for some more calls. I keep it for that, and because code can then enforce that outreach cannot place an order. One agent behind the same gate would do here.
 
 ## Persist and resume
 
-Everything lives in one SQLite file. An event is stored by its id before work starts, so a second delivery is ignored. A model's answer is saved before its actions run, so after a crash it is carried on, not asked again. Each outside action has a key that names the business fact (`order-t01-delivery-harness`), is written as `intent`, and becomes `done` after the reply. On restart, open intents are sent again under the same key. This gives exactly-once only where the other side honours the key, as the sandbox and Sim Hours do. With a plain mail server a crash could repeat one message.
+Everything lives in one SQLite file. An event is stored by its id first, so a second delivery is ignored. A model's answer is saved before its actions run, so after a crash it is carried on, not asked again. Each outside action has a key that names the business fact (`order-t01-delivery-harness`), is written as `intent`, and becomes `done` after the reply. On restart, open intents are sent again under the same key. This gives exactly-once only where the other side honours the key, as the sandbox and Sim Hours do. With a plain mail server a crash could repeat one message.
 
 ## Policy tiers
 
 `act` does it, `act_tell` does it and reports it, `wait` stores it and asks the owner, `never` refuses and tells the agent why. The gate takes the strictest of: kill switch, base rules in code, the owner's rules, the tier in the record. The gate runs again when an approved action is carried out, so an approval does not outlive an opt-out or a new price.
 
-**Added without code.** A **product** is one file in `registries/products/` that names its delivery channel (`spec-review` came in this way; eval `second-product`). A **rule** is one entry in `rules.yaml`; only a new *kind* of check needs a function in `policy.py`. An **agent** is one record with triggers; only a new *tool* needs a function. An **owner** is one file.
+**Added without code:** a product, an owner, a rule or an agent, each as one file or entry (`spec-review` came in this way; eval `second-product`). A new *kind* of check or a new tool needs a function.
