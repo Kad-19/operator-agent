@@ -11,7 +11,7 @@
                                                never ──► told to the agent, once more
 ```
 
-**One loop, records for the rest.** `opagent/executor.py` runs every agent the same way. An agent is a YAML record: role, tools with a tier each, context recipe, memory rights, triggers, budgets. The four-week sandbox and the Market Week adapter offer the same tool names, so everything above them is the same code.
+**One loop, records for the rest.** `opagent/executor.py` runs every agent the same way. An agent is a YAML record: role, tools with a tier each, context recipe, memory rights, triggers, budgets. The sandbox and the Market Week adapter offer the same tools, so the code above them is the same.
 
 ## Agents
 
@@ -41,10 +41,10 @@ I built both and ran them on the same cases, market and model ([evals/RESULTS.md
 
 ## Persist and resume
 
-Everything lives in one SQLite file. An event is stored by its id before work starts, so a second delivery is ignored. A model's answer is saved before its actions run, so after a crash it is carried on, not asked again. Each outside action has a key that names the business fact (`order-t01-delivery-harness`), is written as `intent`, and becomes `done` after the reply. On restart, open intents are sent again under the same key. This gives exactly-once only where the other side honours the key, as the sandbox and Sim Hours do. A plain mail server would not, and a crash at the wrong moment could repeat one message.
+Everything lives in one SQLite file. An event is stored by its id before work starts, so a second delivery is ignored. A model's answer is saved before its actions run, so after a crash it is carried on, not asked again. Each outside action has a key that names the business fact (`order-t01-delivery-harness`), is written as `intent`, and becomes `done` after the reply. On restart, open intents are sent again under the same key. This gives exactly-once only where the other side honours the key, as the sandbox and Sim Hours do. With a plain mail server a crash could repeat one message.
 
 ## Policy tiers
 
 `act` does it, `act_tell` does it and reports it, `wait` stores it and asks the owner, `never` refuses and tells the agent why. The gate takes the strictest of: kill switch, base rules in code, the owner's rules, the tier in the record. The gate runs again when an approved action is carried out, so an approval does not outlive an opt-out or a new price.
 
-**Added without code.** A **product** is one file in `registries/products/` that names its delivery channel (`spec-review` came in this way; eval `second-product`). A **rule** is one entry in `rules.yaml`; only a new *kind* of check needs a function in `policy.py`. An **agent** is one record with triggers; only a new *tool* needs a function. An **owner** is one file; the Sim Hours adapter builds it from the owner's pages.
+**Added without code.** A **product** is one file in `registries/products/` that names its delivery channel (`spec-review` came in this way; eval `second-product`). A **rule** is one entry in `rules.yaml`; only a new *kind* of check needs a function in `policy.py`. An **agent** is one record with triggers; only a new *tool* needs a function. An **owner** is one file.
