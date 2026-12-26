@@ -419,3 +419,13 @@ def test_the_agents_do_not_pass_for_a_person(world):
     assert look("Would you like a call?", ask)
     assert not look("Yes: an automated assistant writes these mails for Sami, who decides.", ask)
     assert not look("Would you like a call?", {"kind": "mail.received", "payload": {"body": "Are you free on Tuesday?"}})
+
+
+def test_a_rule_change_nobody_could_read_makes_orders_wait(world):
+    rt, m = world()
+    rt.business.owner["approves"]["place_order"] = "act_tell"
+    rt.business.add_rule({"id": "OC-x", "text": "new rule", "owner": "sami", "scope": "business", "since": START, "source": "x",
+                          "enforce": [{"check": "unread_rule", "tools": ["place_order"], "tier": "wait", "params": {"why": "could not be read"}}]})
+    x = {"tool": "place_order", "args": {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "request_text": "x"}}
+    assert rt.executor.perform(rt.agents["pilot"], x, {"id": "p", "kind": "task.pilot", "payload": {}}, "0")["outcome"] == "wait"
+    assert not m.d["orders"]

@@ -299,6 +299,9 @@ class Policy:
             return None
         return p.get("why") or f"{a['lead']} has {size} people; under {p['under']} the owner decides"
 
+    def _unread_rule(self, a, p, now, ev, tool):
+        return p["why"]
+
     def _no_contact(self, a, p, now, ev, tool):
         if a.get("person") in p["ids"] or a.get("lead") in p["ids"]:
             return p.get("why") or "the owner said not to contact them"

@@ -112,7 +112,7 @@ def pages_to_business(pages, view, channels, models, trace):
                 if t.lower() not in text.lower():
                     raise ValueError(f"limit term {t} is not in the pages")
 
-    o, meta = models.ask_json(["flash-lite", "flash-lite-3.1", "qwen"],
+    o, meta = models.ask_json(READERS,
         "You turn an owner's sales brief into a product registry. Copy facts, invent nothing. Answer with one JSON object: "
         '{"company": str, "goal": str, "measure": str, "products": [{"id": str, "name": str, "delivers": str, "for_whom": str, "prices": [{"kind": "pilot"|"plan"|"month"|"addon", "cents": int, "unit": str}]}], '
         '"limits": [{"text": "what is not offered", "terms": ["exact words from the text that name the missing thing"]}]}. '
@@ -138,6 +138,9 @@ def pages_to_business(pages, view, channels, models, trace):
     import yaml
     channel = yaml.safe_load((ROOT / "registries" / "channels" / "market-delivery.yaml").read_text())
     return Business(owner, products, rules, [channel]), [p for p in personas if p not in owner_side]
+
+
+READERS = ["paid-flash-lite", "flash-lite", "flash-lite-3.1", "flash-3.5", "flash-3.6", "qwen"]  # who may read the owner's pages and rules
 
 
 def grounded(rules, texts, names=None):
@@ -181,7 +184,7 @@ def compile_rules(texts, source, now, models, trace, leads=None, people=None):
                 if e["check"] == "no_contact" and not all(x in list(leads) + list(people) for x in e["params"]["ids"]):
                     raise ValueError(f"no_contact ids must come from {list(leads) + list(people)}")
 
-    o, meta = models.ask_json(["flash-lite", "flash-lite-3.1", "qwen"],
+    o, meta = models.ask_json(READERS,
         "You turn what an owner's staff said into rules for a sales system. Keep only real rules and constraints: limits, conditions, who decides, dates. Skip small talk, refusals to answer, and anything said only about how to test. "
         "One entry per rule; merge repeats. Add `enforce` only when a check states exactly what was said; when in doubt leave it out. A rule that allows something under a condition is not a block, and a discount that needs approval is no max_discount. no_contact is only for people or companies that were named; for a group such as small companies use company_size. Never add a rule that nobody said; an empty list is a good answer. Answer with one JSON object: " + schema,
         f"Lead ids: {', '.join(f'{i} ({l.get("company")})' for i, l in leads.items())}. Person ids: {list(people)}.\n\n{texts}", 2000, 0.0, check, 40)
@@ -358,8 +361,9 @@ class Session:
                     try:
                         c = compile_rules("The owner announced: " + text + "\nFields: " + json.dumps(payload), eid, vtime, rt.models, self._trace, rt.store.get("leads", {}), rt.store.get("people", {}))
                         payload = {**payload, "enforce": [e for r in c for e in r["enforce"]]}
-                    except Exception as e:
-                        rt.trace({"id": eid, "kind": kind, "payload": {}}, "intake", 1, None, None, {}, f"the change stays as text: {e}", [])
+                    except Exception as e:  # nobody could read the new rule, so the gate cannot apply it: until then the owner sees every order
+                        payload = {**payload, "enforce": [{"check": "unread_rule", "tools": ["place_order"], "tier": "wait", "params": {"why": f"This rule could not be read into a check, so you decide each order: {text[:300]}"}}]}
+                        rt.trace({"id": eid, "kind": kind, "payload": {}}, "intake", 1, None, None, {}, f"the change stays as text and every order waits for the owner: {e}", [])
         if not rt.store.get("day_one"):
             rt.store.set("day_one", True)
             self.new_leads()
