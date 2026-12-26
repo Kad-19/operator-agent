@@ -223,6 +223,9 @@ class Policy:
                 and re.search(r"\b(placed|confirmed|is set|all set|have (?:ordered|booked) (?:your|the) pilot|(?:pilot|it) (?:starts|will start))\b", a.get("body") or "", re.I):
             return "the order still waits for the owner's decision; say that it is being checked and that you will confirm, and promise no date"
         for x in re.split(r"(?<=[.!?])\s+|\n+", a.get("body") or ""):
+            if re.search(r"\b(?:order|pilot)\b", x, re.I) and re.search(r"\b(?:waiting|waits|pending|awaiting)\b", x, re.I) and re.search(r"\bapprov|\bowner\b|\bdecision\b", x, re.I) and not re.search(r"\bdiscount\b", x, re.I) \
+                    and not self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%"):
+                return "nothing has been put to the owner for this team, so this is not true yet. place_order first: it asks the owner by itself, then tell the customer"
             if not re.search(r"\b(?:I|we|have|has|is|are|been)(?:'ve)?\s+(?:now |just |already )*(?:booked|scheduled|placed|reserved)\b", x, re.I) or re.search(r"\b(?:not|once|when|after|if|until|before)\b", x, re.I):
                 continue
             kinds = [t for t, words in (("book_call", r"call|meeting|slot|us in"), ("place_order", r"order|pilot")) if re.search(rf"\b(?:{words})\b", x, re.I)]

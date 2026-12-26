@@ -217,6 +217,16 @@ def test_a_call_nobody_booked_is_not_called_booked(world):
     assert [x["body"] for x in m.d["sent"]] == ["Does Tuesday suit you for a call?"]
 
 
+def test_waiting_for_the_owner_is_said_only_after_asking(world):
+    rt, m = world({"sentences": []}, {"sentences": []})
+    e = {"id": "p", "kind": "task.pilot", "payload": {"lead_id": "t05"}}
+    go = lambda t, a: rt.executor.perform(rt.agents["pilot"], {"tool": t, "args": a}, e, t)
+    say = {"person": "petra", "lead": "t05", "subject": "Pilot", "body": "Your pilot order is waiting for the owner's approval."}
+    assert go("send_message", dict(say))["outcome"] == "never"
+    assert go("place_order", {"lead": "t05", "product": "delivery-harness", "start_week": "week-4", "request_text": "x"})["outcome"] == "wait"
+    assert go("send_message", dict(say))["outcome"] == "act"
+
+
 def test_left_alone_and_forgotten_in_one_mail(world):
     rt, _ = world()
     rt.store.remember("prospect", "petra", "budget", "2000", "m0", START, "conversation")
