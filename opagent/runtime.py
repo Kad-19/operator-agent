@@ -164,10 +164,13 @@ class Runtime:
         a = x["args"]
         cents = self.business.price(a["product"]) if a.get("product") in self.business.products else 0
         lead = self.store.get("leads", {}).get(a.get("lead"), {})
-        asks = f"{lead.get('company', a.get('lead'))} ({lead.get('size', '?')} people) wants to order {a.get('product')} at {money(cents)}, start {a.get('start_week')}." if x["tool"] == "place_order" else ""
+        order = x["tool"] == "place_order"
+        who = f"{lead.get('company', a.get('lead'))} ({lead.get('size', '?')} people)"
+        asks = f"{who} wants to order {a.get('product')} at {money(cents)}, start {a.get('start_week')}. {a.get('request_text') or ''}" if order else x.get("why") or ""
         rule = f" This is an exception that your rule asks you to decide: \"{why}\"" if why else ""
-        r = self.tools.call("teamchat_request_approval", channel=self.business.owner["reach"]["channel"], subject=key[:190], amount=cents,
-                            reason=(f"{x['tool']} {a.get('lead', '')}: {asks}{rule} {x.get('why') or ''} | " + json.dumps({k: v for k, v in a.items() if not k.startswith('_')}))[:1900], idempotency_key="ask-" + key[:190])
+        rest = "" if order else " | " + json.dumps({k: v for k, v in a.items() if not k.startswith("_")})
+        r = self.tools.call("teamchat_request_approval", channel=self.business.owner["reach"]["channel"], subject=(f"Exception to approve: order for {who}" if order and why else key)[:190], amount=cents,
+                            reason=f"{x['tool']} {a.get('lead', '')}:{rule} {asks}{rest}"[:1900], idempotency_key="ask-" + key[:190])
         self.store.x("update approvals set external_id=? where id=?", r.get("approval_id"), key)
         return {"waiting_for_owner": key}
 

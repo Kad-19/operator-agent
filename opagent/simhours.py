@@ -56,7 +56,9 @@ class SimHoursWorld:
     def __init__(self, url, token, log):
         self.url, self.token, self.log = url, token, Path(log)
         self.one = threading.Lock()  # a run takes one call at a time; parallel calls hung a practice run on 25 December
-        self.tools = {t["name"] for t in mcp(url, token, "tools/list", {}).get("tools", [])}
+        listed = mcp(url, token, "tools/list", {}).get("tools", [])
+        self.log.with_name("tools.json").write_text(json.dumps(listed, indent=1))
+        self.tools = {t["name"] for t in listed}
 
     def call(self, name, args):
         if name not in self.tools:
