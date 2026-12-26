@@ -395,7 +395,7 @@ def test_a_figure_from_our_own_limits_may_be_named_to_say_no(world):
 def test_a_call_the_calendar_has_not_confirmed_is_not_called_booked(world):
     from opagent.tools import Unavailable
     msg = lambda b: ("send_message", {"person": "petra", "subject": "Re", "body": b})
-    rt, m = world(act(("book_call", {"lead": "t05", "person": "petra", "slot": "s1"}), msg("I have booked us in.")), act(msg("I have successfully booked our technical overview.")), act(msg("Does Tuesday suit you?")))
+    rt, m = world(act(("book_call", {"lead": "t05", "person": "petra", "slot": "s1"}), msg("I have booked us in.")), act(msg("I have successfully booked our technical overview.")), {"sentences": []}, act(msg("Does Tuesday suit you?")))
 
     def down(a, key, now):
         raise Unavailable("down")
