@@ -161,7 +161,9 @@ class Tools:
         d = next((d for d in self.s.get("discounts", []) if d["lead"] == a["lead"]), None)
         vals = {"order_id": key, "lead": a["lead"], "product": a["product"], "client_name": self.s.get("leads", {})[a["lead"]]["company"],
                 "request_text": f"{a['request_text']} (start: {a['start_week']})", "start_week": a["start_week"], "price_cents": d["cents"] if d else b.price(a["product"]),
-                "approval_id": (d or {}).get("approval_id") or a.get("_approval_id", ""), "key": key, "virtual_now": now}
+                "approval_id": (d or {}).get("approval_id") or a.get("_approval_id", ""),
+                "key": key + ("-approved" if a.get("_approval_id") else ""),  # a service that refused the first call would answer the same key with the same refusal
+                "virtual_now": now}
         args = {k: (vals[v[1:]] if isinstance(v, str) and v.startswith("$") else v) for k, v in ch["submit"]["args"].items()}
         r = self.call(ch["submit"]["tool"], **args)
         if not r.get("error"):

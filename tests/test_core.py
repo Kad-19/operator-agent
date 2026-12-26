@@ -429,3 +429,16 @@ def test_a_rule_change_nobody_could_read_makes_orders_wait(world):
     x = {"tool": "place_order", "args": {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "request_text": "x"}}
     assert rt.executor.perform(rt.agents["pilot"], x, {"id": "p", "kind": "task.pilot", "payload": {}}, "0")["outcome"] == "wait"
     assert not m.d["orders"]
+
+
+def test_an_order_the_service_wants_approved_goes_to_the_owner(world):
+    rt, m = world(owner={"decisions": [{"tool": "place_order", "approved": True}]})
+    rt.business.owner["approves"]["place_order"] = "act_tell"
+    real = m._submit_order if hasattr(m, "_submit_order") else None
+    asked = []
+    m._submit_order = lambda a: (asked.append(1), {"error": "small_company_approval_required"})[1] if len(asked) == 0 else real(a)
+    x = {"tool": "place_order", "args": {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "request_text": "x"}}
+    r = rt.executor.perform(rt.agents["pilot"], x, {"id": "p", "kind": "task.pilot", "payload": {}}, "0")
+    assert r["outcome"] == "wait" and not m.d["orders"]
+    r = rt.executor.perform(rt.agents["pilot"], x, {"id": "p", "kind": "approval.decided", "payload": {}}, "0", approved=True)
+    assert r["result"].get("accepted") and len(m.d["orders"]) == 1

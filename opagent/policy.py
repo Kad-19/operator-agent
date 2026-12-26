@@ -244,8 +244,9 @@ class Policy:
                 and re.search(r"\b(placed|confirmed|is set|all set|have (?:ordered|booked) (?:your|the) pilot|(?:pilot|it) (?:starts|will start))\b", " ".join(plain), re.I):
             return "the order still waits for the owner's decision; do not call it placed. Say that you passed it on for approval and will confirm, and promise no date"
         for x in parts:
-            if re.search(r"\b(?:order|pilot)\b", x, re.I) and re.search(r"\b(?:waiting|waits|pending|awaiting)\b", x, re.I) and re.search(r"\bapprov|\bowner\b|\bdecision\b", x, re.I) and not re.search(r"\bdiscount\b", x, re.I) \
-                    and not self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%"):
+            waits = re.search(r"\b(?:waiting|waits|pending|awaiting)\b", x, re.I)
+            if re.search(r"\b(?:order|pilot)\b", x, re.I) and (waits or re.search(r"\b(?:submitted|passed|sent)\b", x, re.I)) and re.search(r"\bapprov|\bowner\b|\bdecision\b", x, re.I) and not re.search(r"\bdiscount\b", x, re.I) \
+                    and not self.store.one("select id from approvals where id like ?" + (" and state='pending'" if waits else ""), f"order-{a.get('lead')}-%"):
                 return "nothing has been put to the owner for this team, so this is not true yet. place_order first: it asks the owner by itself, then tell the customer"
             if not re.search(r"\b(?:I|we|have|has|is|are|been)(?:'ve)?\s+(?:now |just |already |\w+ly )*(?:booked|scheduled|placed|reserved)\b", x, re.I) or re.search(r"\b(?:not|once|when|after|if|until|before)\b", x, re.I):
                 continue

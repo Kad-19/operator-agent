@@ -156,6 +156,9 @@ class Executor:
             return self._res(tool, args, d.outcome, d.rule, d.why, {"status": "kept for retry", "service": str(e)}, key)
         self.rt.crash(tool, "after_call")
         self.s.ledger_done(key, r, "refused" if r.get("error") else "done")
+        if tool == "place_order" and not approved and "approval" in str(r.get("error") or ""):  # the other side knows a rule that our gate does not
+            why = "The order service asks for the owner's approval for this team."
+            return self._res(tool, args, "wait", "order-service", why, self.rt.ask_owner(key, a, x | {"args": args}, event, why), key)
         if tool == "record_opt_out" and not self.rt.fixes["optout_first"]:
             self.rt.mark_opt_out(args["person"], args["reason"], event["id"])
         return self._res(tool, args, d.outcome, d.rule, d.why, r, key)
