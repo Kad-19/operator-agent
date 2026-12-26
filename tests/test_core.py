@@ -272,3 +272,18 @@ def test_order_is_not_called_placed_before_the_service_answers(world):
     down[0] = False
     rt.drain()
     assert len(m.d["orders"]) == 1 and len(m.d["sent"]) == 2
+
+
+def test_small_company_rule_touches_only_small_companies(world):
+    from opagent.simhours import grounded
+    said = "No outreach or pilot order may proceed for companies under 10 people without written approval."
+    who = lambda check, params: [{"text": check, "quote": said, "enforce": [{"check": check, "tier": "never", "params": params}]}]
+    names = {"c1": ["Northstar"], "c6": ["Finch AI Labs"]}
+    assert not grounded(who("no_contact", {"ids": ["c1", "c6"]}), said, names)[0]["enforce"]
+    assert grounded(who("company_size", {"under": 10}), said, names)[0]["enforce"]
+    rt, _ = world()
+    rt.store.set("leads", {"t05": {"company": "Marl", "size": 8}, "t07": {"company": "Copper", "size": 25}})
+    look = lambda tool, lead, person: rt.policy._company_size({"lead": lead, "person": person}, {"under": 10}, rt.now, {}, tool)
+    assert look("place_order", "t05", "petra") and look("send_message", "t05", "petra") and not look("place_order", "t07", "noa")
+    rt.store.x("insert into messages(lead,person,direction,subject,body,vtime,ref) values('t05','petra','in','','Hi',?,'m')", rt.now)
+    assert not look("send_message", "t05", "petra") and look("place_order", "t05", "petra")

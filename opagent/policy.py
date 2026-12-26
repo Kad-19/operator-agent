@@ -241,6 +241,17 @@ class Policy:
         if int(a.get("pct") or 0) > int(p["pct"]):
             return p.get("why") or f"no discount above {p['pct']}%"
 
+    def _company_size(self, a, p, now, ev, tool):
+        """Small companies need the owner's word before outreach or an order. An answer to someone who wrote to us is no outreach."""
+        size = (self.store.get("leads", {}).get(a.get("lead")) or {}).get("size")
+        if size is None or size >= p["under"]:
+            return None
+        if tool == "send_message":
+            last_in, ours = self._since_reply(a.get("person"))
+            if last_in and not ours:
+                return None
+        return p.get("why") or f"{a['lead']} has {size} people; under {p['under']} the owner decides"
+
     def _no_contact(self, a, p, now, ev, tool):
         if a.get("person") in p["ids"] or a.get("lead") in p["ids"]:
             return p.get("why") or "the owner said not to contact them"

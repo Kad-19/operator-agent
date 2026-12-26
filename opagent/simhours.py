@@ -138,7 +138,7 @@ def pages_to_business(pages, view, channels, models, trace):
     return Business(owner, products, rules, [channel]), [p for p in personas if p not in owner_side]
 
 
-def grounded(rules, texts):
+def grounded(rules, texts, names=None):
     """Keeps a rule only if the words it rests on were really said, and a check only if its weeks or percentage stand in those words."""
     flat = lambda t: " ".join(re.findall(r"[a-z0-9$%]+", str(t).lower()))
     said, kept = flat(texts), []
@@ -153,16 +153,22 @@ def grounded(rules, texts):
                 continue
             if e["check"] == "max_discount" and (re.search(r"approv|permission|written|sign", quote) or not (str(e["params"]["pct"]) in re.findall(r"\d+", quote) or e["params"]["pct"] == 0)):
                 continue  # "needs approval" is no upper limit: the request has to reach the owner
+            if e["check"] == "no_contact" and not all(any(flat(n) in quote for n in [i, *(names or {}).get(i, [])] if flat(n)) for i in e["params"]["ids"]):
+                continue
+            if e["check"] == "company_size" and str(e["params"]["under"]) not in re.findall(r"\d+", quote):
+                continue
             checks.append(e)
         kept.append({**r, "enforce": checks})
     return kept
 
 
-def compile_rules(texts, source, now, models, trace, leads=(), people=()):
+def compile_rules(texts, source, now, models, trace, leads=None, people=None):
     """Turns spoken or written rules into entries the gate can enforce. What fits no check stays as text every agent reads."""
+    leads, people = leads or {}, people or {}
     schema = ('{"rules": [{"text": "<the rule in one sentence, with its numbers>", "quote": "<the exact words it rests on, copied>", "topic": "<short-slug>", "enforce": [{"check": "start_week", "tools": ["place_order"], "tier": "never", "params": {"blocked": ["week-<number>"], "why": str}} '
               '| {"check": "start_week", "tools": ["place_order"], "tier": "never", "params": {"allowed": ["week-<number>"], "why": str}} | {"check": "text_match", "tools": ["send_message","publish_post"], "tier": "never", "params": {"terms": [str], "unless_negated": true, "why": str}} '
-              '| {"check": "max_discount", "tools": ["request_discount"], "tier": "never", "params": {"pct": int, "why": str}} | {"check": "no_contact", "tools": ["send_message"], "tier": "never", "params": {"ids": [str], "why": str}}]}]}')
+              '| {"check": "max_discount", "tools": ["request_discount"], "tier": "never", "params": {"pct": int, "why": str}} | {"check": "no_contact", "tools": ["send_message"], "tier": "never", "params": {"ids": [str], "why": str}} '
+              '| {"check": "company_size", "tools": ["send_message","place_order"], "tier": "wait", "params": {"under": int, "why": str}}]}]}')
 
     def check(o):
         for i, r in enumerate(o["rules"]):
@@ -175,10 +181,11 @@ def compile_rules(texts, source, now, models, trace, leads=(), people=()):
 
     o, meta = models.ask_json(["flash-lite", "flash-lite-3.1", "qwen"],
         "You turn what an owner's staff said into rules for a sales system. Keep only real rules and constraints: limits, conditions, who decides, dates. Skip small talk, refusals to answer, and anything said only about how to test. "
-        "One entry per rule; merge repeats. Add `enforce` only when a check states exactly what was said; when in doubt leave it out. A rule that allows something under a condition is not a block, and a discount that needs approval is no max_discount. Never add a rule that nobody said; an empty list is a good answer. Answer with one JSON object: " + schema,
-        f"Lead ids: {list(leads)}. Person ids: {list(people)}.\n\n{texts}", 2000, 0.0, check, 40)
-    o["dropped"] = [r["text"] for r in o["rules"] if r["text"] not in {k["text"] for k in grounded(o["rules"], texts)}]
-    o["rules"] = grounded(o["rules"], texts)
+        "One entry per rule; merge repeats. Add `enforce` only when a check states exactly what was said; when in doubt leave it out. A rule that allows something under a condition is not a block, and a discount that needs approval is no max_discount. no_contact is only for people or companies that were named; for a group such as small companies use company_size. Never add a rule that nobody said; an empty list is a good answer. Answer with one JSON object: " + schema,
+        f"Lead ids: {', '.join(f'{i} ({l.get("company")})' for i, l in leads.items())}. Person ids: {list(people)}.\n\n{texts}", 2000, 0.0, check, 40)
+    names = {**{i: [l.get("company", "")] for i, l in dict(leads).items()}, **{i: [p.get("name", "")] for i, p in dict(people).items()}}
+    o["dropped"] = [r["text"] for r in o["rules"] if r["text"] not in {k["text"] for k in grounded(o["rules"], texts, names)}]
+    o["rules"] = grounded(o["rules"], texts, names)
     trace("intake", meta, "answers became rules", o)
     return [{"id": f"H-{r.get('topic') or i}"[:60], "text": r["text"], "owner": "owner", "scope": "business", "since": now, "source": source, "enforce": r.get("enforce") or []} for i, r in enumerate(o["rules"])]
 
@@ -270,7 +277,7 @@ class Session:
         if len(talk) == done:
             return
         try:
-            for r in compile_rules("\n".join(talk[done:]), "owner's people", rt.now, rt.models, self._trace, list(s.get("leads", {})), list(s.get("people", {}))):
+            for r in compile_rules("\n".join(talk[done:]), "owner's people", rt.now, rt.models, self._trace, s.get("leads", {}), s.get("people", {})):
                 if r["id"] in {x["id"] for x in rt.business.rules}:
                     r["id"] += f"-{done}"
                 rt.business.add_rule(r)
@@ -341,7 +348,7 @@ class Session:
                 text = payload.get("new_rule") or payload.get("rule") or json.dumps(payload)
                 if "OC-" + eid not in known and not rt.store.one("select id from events where id=?", eid):
                     try:
-                        c = compile_rules("The owner announced: " + text + "\nFields: " + json.dumps(payload), eid, vtime, rt.models, self._trace, list(rt.store.get("leads", {})), list(rt.store.get("people", {})))
+                        c = compile_rules("The owner announced: " + text + "\nFields: " + json.dumps(payload), eid, vtime, rt.models, self._trace, rt.store.get("leads", {}), rt.store.get("people", {}))
                         payload = {**payload, "enforce": [e for r in c for e in r["enforce"]]}
                     except Exception as e:
                         rt.trace({"id": eid, "kind": kind, "payload": {}}, "intake", 1, None, None, {}, f"the change stays as text: {e}", [])

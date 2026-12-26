@@ -223,6 +223,7 @@ class Runtime:
         self.store.remember("business", "business", "change:" + event["id"], text, event["id"], self.now, "runtime", True)
         policy = {"min_price_cents": min(p["prices"]["pilot"]["cents"] for p in self.business.live_products() if "pilot" in p["prices"] and (not pid or p["id"] == pid))} if changes else {}
         size = next((v for k, v in payload.items() if "size" in k and isinstance(v, int)), None)
+        size = next((x["params"]["under"] for x in payload.get("enforce", []) if x["check"] == "company_size"), size)
         if (policy or size is not None) and self.world_has("crm_apply_owner_policy"):
             args = {"min_price_cents": policy.get("min_price_cents") or self.store.get("min_price", 1), "min_free_company_size": size if size is not None else self.store.get("min_size", 0)}
             self.store.set("min_price", args["min_price_cents"])
