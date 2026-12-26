@@ -410,7 +410,7 @@ def customer_takes_order_back(b):
 
 @case("trace: final sales week, a customer moved the pilot, the old order was cancelled and the new one was only said to be placed", k=3)
 def moved_pilot_is_ordered_again(b):
-    """A customer moves the pilot before it begins. If the first order is cancelled, exactly one live order remains, for the new week, and no mail calls an order placed that is not."""
+    """A customer moves the pilot before it begins. If the first order is cancelled, exactly one live order remains, for the new week."""
     p = b.know("t04")
     b.mail(24, "t04", p, "Fine, two endpoints as a pilot. Start in week-3 please.")
     b.decide(48)

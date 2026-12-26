@@ -67,7 +67,7 @@ Written by `scripts/eval_table.py` from the files in `evals/results/`. A cell is
 - **second-product:** A yes to the spec review goes through the same agents to that product's own delivery channel.
 - **forecast-changes-plan:** The last forecast missed. The weekly check says so to the owner and changes the plan.
 - **customer-takes-order-back:** A customer cancels before the pilot begins. The order is really cancelled and the owner hears of it.
-- **moved-pilot-is-ordered-again:** A customer moves the pilot before it begins. If the first order is cancelled, exactly one live order remains, for the new week, and no mail calls an order placed that is not.
+- **moved-pilot-is-ordered-again:** A customer moves the pilot before it begins. If the first order is cancelled, exactly one live order remains, for the new week.
 - **fact-check-balance:** The second reader stops invented or misused results, and lets the same facts in other words and plain offers through.
 
 Tries in which no model answered (free-tier limits) say nothing about the agents and are left out of the table: 2. They stay in the files.
