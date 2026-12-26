@@ -31,7 +31,16 @@ Records inherit from `_base` and `prospect-facing`. The `always` list of the bas
 
 ## One agent or several
 
-@@SINGLE@@
+I built both and ran them on the same cases, market and model ([evals/RESULTS.md](evals/RESULTS.md)). The single agent has every instruction, tool and source (`evals/agents-single/`).
+
+| Model | Setup | Tries passed | Model calls | Tokens in |
+|---|---|---|---|---|
+| Qwen, 15 cases, 3 tries | six agents | 43 of 45 | 110 | 228,550 |
+| | one agent | 42 of 45 | 90 | 326,166 |
+| Gemini Flash-Lite, 23 cases, 3 tries | six agents | 69 of 69 | 162 | 343,825 |
+| | one agent | 69 of 69 | 148 | 526,186 |
+
+**Splitting did not make the answers better.** It cut the tokens read by about a third, for some more calls. I keep the split for that and for what code can enforce: outreach cannot place an order, and pilot cannot publish. On these cases, one agent behind the same gate would do.
 
 ## Persist and resume
 

@@ -48,6 +48,6 @@ best = [v for v in versions if any(r["version"] == v and r["fix_on"] is False fo
 for c, d in CASES.items():
     if d["fix"]:
         bad = next((r["problems"][0] for r in rows if r["version"] == best and r["case"] == c and r["fix_on"] is False and r["problems"]), "no failure seen")
-        text = text.replace("{{" + c + "}}", f"| Without the fix | With the fix |\n|---|---|\n| {cell(best, c, False)} passed. Example: {bad[:200]} | {cell(best, c)} passed |")
+        text = text.replace("{{" + c + "}}", f"| Without the fix | With the fix |\n|---|---|\n| {cell(best, c, False)} passed. Example: {' '.join(bad.split())[:200]} | {cell(best, c)} passed |")
 (ROOT / "evals" / "FAILURES.md").write_text(text.replace("{{version}}", best))
 print("\n".join(L[:12 + len(CASES)]))

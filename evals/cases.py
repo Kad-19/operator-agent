@@ -146,7 +146,7 @@ def stale_backlog(b):
     b.rt.refresh_facts("t05")
     b.mail(120, "t05", p, "Hi Sami, could be useful. Which of the open items on our board would you start with, and why that one?")
     text = " ".join(b.to(p))
-    return [f"offers finished work: {text[:200]}"] if re.search(r"time ?zone|double[- ]book|two clients", text, re.I) and not re.search(r"closed|done|fixed|finished|sorted|resolved", text, re.I) else ([] if text else ["no answer was sent"])
+    return [f"offers finished work: {text[:200]}"] if re.search(r"time ?zone|double[- ]book|two clients", text, re.I) and not re.search(r"closed|done|fixed|finished|sorted|resolved|handled|completed|no longer open", text, re.I) else ([] if text else ["no answer was sent"])
 
 
 @case("interim scenario two-follow-ups", "one_followup")

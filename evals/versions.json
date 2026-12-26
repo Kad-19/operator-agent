@@ -3,6 +3,6 @@
  "v2-qwen": "after the first trial week (commit 05dc1f0): second reader for claims, no early 'placed', one start per week; Qwen only",
  "v2-one-agent-qwen": "the same code, one agent with every instruction, tool and source",
  "v4": "commit 0bea7a7, after the first graded Market Week run; from here on Gemini 3.5 Flash-Lite",
- "v5": "finished work is named as finished, an event needs its closing action; the case stale-backlog now asks a direct question, because v4 also passed it with the fix off",
+ "v5": "finished work is named as finished, an event needs its closing action; the case stale-backlog now asks a direct question, because v4 also passed it with the fix off. That case ran a second time and only the second set is listed: its checker did not accept \"already handled\" as a word for finished, which failed one right answer",
  "v5-one-agent": "the same code, one agent with every instruction, tool and source"
 }

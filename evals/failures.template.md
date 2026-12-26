@@ -25,7 +25,8 @@ Run them: `python -m evals.run --version mine --out evals/results/mine.jsonl --f
 
 **Interim scenario:** a reader returned its own day-old copy, so a message offered work the prospect had finished.
 **Eval:** the item named in the first message is closed on day 3. On day 5 the customer asks which open item we would start with.
-**Fix (`recheck_facts`):** the team's board is read again each time a context is built. Copies carry the time they were read.
+**Fix (`recheck_facts`):** the team's board is read again each time a context is built. Copies carry the time they were read, and a finished item is listed as finished.
+**A lesson about the test:** in version `v4` this case was a follow-up, and it passed 5 of 5 with the fix off, because the model wrote about something else. A test that cannot fail shows nothing, so the customer now asks directly. That version then failed with the fix on as well: the fresh facts said "(closed)" and the model still followed our older message. Naming the item as finished solved it.
 
 {{stale-backlog}}
 
