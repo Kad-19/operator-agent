@@ -110,6 +110,8 @@ class Policy:
         n = len(self._since_reply(a.get("person"))[1])
         if n >= p["max"] + 1:
             return f"{n} messages without an answer; the limit is one first message and {p['max']} follow-ups"
+        if ev.get("kind") == "followup.due" and n < p["max"] and re.search(r"\b(?:last|final) (?:follow-?up|time|message|note|mail|email)\b", a.get("body") or "", re.I):
+            return "this is not the last follow-up that is allowed, so do not say that it is"
 
     def _min_days_between(self, a, p, now, ev, tool):
         if not self.fixes["one_followup"]:
@@ -130,11 +132,11 @@ class Policy:
         bare = lambda t: re.sub(r"^\s*(re|fwd?|aw):\s*", "", t or "", flags=re.I).strip().lower()
         theirs = {bare(m["subject"]) for m in self.store.q("select subject from messages where lead=? and direction='in'", lead)} if lead else set()
         subject = "" if bare(a.get("subject")) in theirs else a.get("subject") or ""  # an answer under their own subject line states nothing by it
-        text = guard.render_prices(subject + "\n" + (a.get("body") or ""), b)
+        text = guard.render_prices(subject + "\n" + (a.get("body") or ""), b, agreed := guard.agreed_prices(self.store, lead))
         heard = " ".join(m["body"] for m in self.store.q("select body from messages where lead=? and direction='in'", lead)) if lead else ""
         disc = [d for d in self.store.get("discounts", []) if d["lead"] == lead]
         others = [l["company"] for i, l in self.store.get("leads", {}).items() if i != lead]
-        problems, used = guard.check_message(text, a.get("claims") or [], b, [d["cents"] for d in disc], [d["pct"] for d in disc], others, heard)
+        problems, used = guard.check_message(text, a.get("claims") or [], b, [d["cents"] for d in disc] + list(agreed.values()), [d["pct"] for d in disc], others, heard)
         a["_evidence"] = used
         day = guard.wrong_weekday(text, now)
         if day:

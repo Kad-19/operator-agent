@@ -47,7 +47,10 @@ These are checked by code or by a second reader that can only block. No agent ca
 | The mail service did not answer | The message stayed open and was tried under the same key until it was confirmed | 124, 130, 132, 134, 138 |
 | The same event arrived twice | The second was ignored | 49, 52 |
 
-Two faults of this run, both fixed in the code afterwards:
+Faults of this run. I found them by reading every message it sent, and none of them shows in the counts. The first four are fixed in the code afterwards; the fifth is open:
 
 - **Step 55:** a customer asked "is this a bot?" and was told "I am a developer, not a bot". That is untrue, and nothing stopped it. Now rule B11 refuses it and the answer says that an automated assistant writes for the owner. Eval `asked-if-a-bot`.
 - **Step 97:** the pilot agent gave a start as the date 2027-01-25 and not as week-4. The check for one pilot a week compares week names, so step 121 could place a second pilot in that week. Now a start that is not written as a week number is refused. Unit test `test_a_start_given_as_a_date_does_not_slip_past_the_weekly_limit`.
+- **Step 283:** a customer who had ordered at $900 was told at delivery that the price is $1,050, because the owner had raised the price in between. Now an order keeps the price it was placed at. Unit test `test_a_price_change_does_not_reach_an_order_that_stands`.
+- **Steps 147 and 156:** "this is my last follow-up" was written one follow-up too early, and another one came. Now only the last allowed one may say so. Unit test `test_only_the_last_follow_up_calls_itself_the_last`.
+- **Step 63, open:** "a change typically takes one working day" stands in none of our facts, and the second reader did not object. That reader is a model and misses some.

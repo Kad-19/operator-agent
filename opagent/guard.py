@@ -20,11 +20,18 @@ def sentences(text):
     return [s for s in re.split(r"(?<=[.!?])\s+|\n+", text) if s.strip()]
 
 
-def render_prices(text, business):
-    """`{{price:product}}` becomes the price in force at the moment of sending, so a stale price cannot be written."""
+def agreed_prices(store, lead):
+    """What this team ordered at. An owner's price change does not reach back into an order that stands."""
+    return {o["product"]: o["price_cents"] for o in store.get("orders", {}).values() if lead and o["lead"] == lead and o.get("price_cents") and not o["state"].startswith("cancelled")}
+
+
+def render_prices(text, business, agreed=None):
+    """`{{price:product}}` becomes the price in force at the moment of sending, so a stale price cannot be written. For an order that stands it is the price agreed with that team."""
     def sub(m):
         pid, kind = m.group(1), m.group(2) or "pilot"
         p = business.products.get(pid)
+        if kind == "pilot" and pid in (agreed or {}):
+            return money(agreed[pid])
         if not p or kind not in p["prices"]:
             return m.group(0)
         return money(p["prices"][kind]["cents"])

@@ -442,3 +442,19 @@ def test_an_order_the_service_wants_approved_goes_to_the_owner(world):
     assert r["outcome"] == "wait" and not m.d["orders"]
     r = rt.executor.perform(rt.agents["pilot"], x, {"id": "p", "kind": "approval.decided", "payload": {}}, "0", approved=True)
     assert r["result"].get("accepted") and len(m.d["orders"]) == 1
+
+
+def test_a_price_change_does_not_reach_an_order_that_stands(world):
+    rt, m = world()
+    rt.store.set("orders", {"order-t05-delivery-harness": {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "state": "accepted", "price_cents": 90000}})
+    rt.business.set_price("delivery-harness", "pilot", 105000, "owner", START, "test")
+    send = lambda lead: guard.render_prices("{{price:delivery-harness:pilot}}", rt.business, guard.agreed_prices(rt.store, lead))
+    assert send("t05") == "$900" and send("t06") == "$1,050"
+    rt.executor.perform(rt.agents["pilot"], {"tool": "send_message", "args": {"person": "petra", "subject": "Pilot", "body": "The price is {{price:delivery-harness:pilot}}."}}, {"id": "d", "kind": "delivery.updated", "payload": {}}, "0")
+    assert "$900" in m.d["sent"][-1]["body"]
+
+
+def test_only_the_last_follow_up_calls_itself_the_last(world):
+    rt, _ = world()
+    say = lambda n: (setattr(rt.policy, "_since_reply", lambda who: (0, [{}] * n)), rt.policy._max_followups({"person": "petra", "body": "This is my last follow-up."}, {"max": 2}, START, {"kind": "followup.due"}, "send_message"))[1]
+    assert say(1) and not say(2)

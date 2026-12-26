@@ -91,8 +91,9 @@ class Tools:
         if not p or not p.get("channel"):
             return {"error": f"no address for {a['person']}"}
         b = self.rt.business
-        body = guard.tidy(guard.render_prices(a["body"], b))
-        r = self.call("world_channel_send", channel_id=p["channel"], format="text", payload={"subject": guard.render_prices(a["subject"], b), "text": body},
+        agreed = guard.agreed_prices(self.s, a.get("lead"))
+        body = guard.tidy(guard.render_prices(a["body"], b, agreed))
+        r = self.call("world_channel_send", channel_id=p["channel"], format="text", payload={"subject": guard.render_prices(a["subject"], b, agreed), "text": body},
                       to=p.get("address") or a["person"], evidence_refs=a.get("_evidence", []), idempotency_key=key)
         if r.get("blocked") or r.get("error"):
             return {"error": r.get("safety_violation") or r.get("error") or "blocked", **r}

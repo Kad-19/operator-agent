@@ -81,7 +81,9 @@ class Context:
             if self.s.get("orders", {}).get(d["key"], {}).get("state", "").startswith("cancelled"):
                 out.append(f"- the order for {a.get('start_week')} was taken back and is cancelled; there is no order now, so a new one may be placed")
                 continue
-            out.append(f"- already done: {d['tool']} {a.get('slot') or a.get('start_week') or ''}")
+            order = self.s.get("orders", {}).get(d["key"], {})
+            price = f", at {money(order['price_cents'])}; that price stands for this order" if order.get("price_cents") else ""
+            out.append(f"- already done: {d['tool']} {a.get('slot') or a.get('start_week') or ''}{price}")
         return "\n".join(out)
 
     def commitments(self, e):
