@@ -30,7 +30,7 @@ def parse_json(text):
 class Models:
     def __init__(self, config=None, stopped=lambda: False):
         doc = yaml.safe_load(Path(config or ROOT / "registries" / "models.yaml").read_text())
-        self.cfg, self.cap = doc["models"], doc.get("spend_cap_usd", 0)
+        self.cfg, self.cap = doc["models"], 0 if os.environ.get("OPAGENT_FREE_ONLY") else doc.get("spend_cap_usd", 0)
         self.spend_file = Path(os.environ.get("OPAGENT_SPEND_FILE") or ROOT / "runs" / "spend.jsonl")
         self.last = {}
         self.cool = {}
