@@ -2,6 +2,7 @@
  "v1-qwen": "first complete version (commit f156ad1), Qwen only",
  "v2-qwen": "after the first trial week (commit 05dc1f0): second reader for claims, no early 'placed', one start per week; Qwen only",
  "v2-one-agent-qwen": "the same code, one agent with every instruction, tool and source",
- "v3-qwen": "commit 1e8f862, after the second trial week: orders can be taken back, no word about a call that failed, forgetting in code; Qwen only",
- "v3-one-agent-qwen": "the same code, one agent"
+ "v4": "commit 0bea7a7, after the first graded Market Week run; from here on Gemini 3.5 Flash-Lite",
+ "v5": "finished work is named as finished, an event needs its closing action; the case stale-backlog now asks a direct question, because v4 also passed it with the fix off",
+ "v5-one-agent": "the same code, one agent with every instruction, tool and source"
 }

@@ -15,6 +15,7 @@ for old, new in [
      "Then write the first message yourself with send_message, to the person who can decide if one is listed, otherwise the person closest to the work."),
     ("delegate to pilot with the product, the start week they asked for and what they want delivered. Do not also send them a message; the pilot agent confirms. A start week that is not free is no reason to hand off or to answer yourself: delegate anyway, the pilot agent offers the next free week.",
      "do what is written under task.pilot yourself. A start week that is not free is no reason to hand off: offer the next free week."),
+    (" An order that needs the owner's approval is delegated too: placing it asks the owner by itself.", " Placing an order that needs the owner's approval asks the owner by itself."),
     (" and do not delegate", ""), ("and outreach asks one open question", "and the first message asks one open question")]:
     assert old in ins, old
     ins = ins.replace(old, new)
