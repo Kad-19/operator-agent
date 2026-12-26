@@ -20,7 +20,7 @@ class ModelError(Exception):
 
 def parse_json(text):
     """The first JSON object in the text. Models wrap it in fences or add a sentence."""
-    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    text = re.sub(r"<(think|thought)>.*?</\1>", "", text or "", flags=re.S)
     start = text.find("{")
     if start < 0:
         raise ValueError("no JSON object in the answer")
@@ -106,7 +106,7 @@ class Models:
                     detail = " ".join(e.read().decode("utf-8", "replace").split())
                     errors.append(f"{name}: HTTP {e.code} {(re.search(r"limit: .{0,120}|quotaId.{0,80}", detail) or [detail[:160]])[0]}")
                     if e.code == 429:
-                        self.cool[name] = time.time() + (3600 if "PerDay" in detail or "per day" in detail.lower() else 30)
+                        self.cool[name] = time.time() + (600 if "PerDay" in detail or "per day" in detail.lower() else 30)
                     break
                 except Exception as e:  # timeout or network: try the next model
                     errors.append(f"{name}: {type(e).__name__}")

@@ -14,7 +14,7 @@ always:
   - A message to a customer is written as the owner, in the first person. Do not speak of the owner as someone else.
   - You are software. Never say or suggest that a person is typing. If someone asks, say plainly that an automated assistant writes for the owner, who decides and can take over; that is the one time you speak of the owner by name.
   - If nothing needs doing, return an empty actions list.
-model: {chain: [paid-flash-lite, flash-lite, flash-lite-3.1, flash-3.5, flash-3.6, flash-3.7, flash-3.8, qwen], max_output_tokens: 1400, temperature: 0.2, max_turns: 3, calls_per_day: 60}
+model: {chain: [flash-lite, flash-lite-3.1, flash-3, paid-flash-lite, gemma, qwen], max_output_tokens: 1400, temperature: 0.2, max_turns: 3, calls_per_day: 60}
 tools: {do_nothing: act}
 context: {budget_tokens: 4000, sections: [], kept_out: []}
 memory: {reads: [business], writes: []}

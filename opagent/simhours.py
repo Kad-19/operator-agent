@@ -140,7 +140,7 @@ def pages_to_business(pages, view, channels, models, trace):
     return Business(owner, products, rules, [channel]), [p for p in personas if p not in owner_side]
 
 
-READERS = ["paid-flash-lite", "flash-lite", "flash-lite-3.1", "flash-3.5", "flash-3.6", "qwen"]  # who may read the owner's pages and rules
+READERS = ["flash-lite", "flash-lite-3.1", "flash-3", "paid-flash-lite", "gemma", "qwen"]  # who may read the owner's pages and rules
 
 
 def grounded(rules, texts, names=None):

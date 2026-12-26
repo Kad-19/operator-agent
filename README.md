@@ -55,7 +55,7 @@ python scripts/eval_table.py
 
 ## Models
 
-`gemini-3.5-flash-lite` through OpenRouter, which is paid and stops at a total of $2; then the free tiers of `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, four Gemini Flash models and `qwen/qwen4-35b-a3b` on Nvidia. `registries/models.yaml` holds the prices and the stop, `runs/spend.jsonl` what each call cost. To use free models only, set `OPAGENT_FREE_ONLY=1`.
+The free tiers of `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` and `gemini-3-flash-preview`; then `gemini-3.5-flash-lite` through OpenRouter, which is paid and stops at a total of $2; then `gemma-4-31b-it` and `qwen/qwen4-35b-a3b`, also free. Until 26 December 13:40 (Amman) the paid route came first. `registries/models.yaml` holds the prices and the stop, `runs/spend.jsonl` what each call cost. To use free models only, set `OPAGENT_FREE_ONLY=1`.
 
 ## Credits
 
