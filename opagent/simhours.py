@@ -340,8 +340,10 @@ class Session:
             self.rt.store.add_event("campaign-" + ph, "campaign.due", {"task": "Publish one post."}, self.rt.now)
             self.rt.drain()
         s = self.rt.store
-        if s.one("select key from ledger where state='intent'") and not s.get("stopped") and parse(self.rt.now) - parse(s.get("retried_at", "2000-01-01T00:00:00Z")) >= timedelta(hours=1):
-            s.set("retried_at", self.rt.now)  # a service that was down is asked again each simulated hour, also when no event comes
+        waits = s.one("select key from ledger where state='intent'") or s.one("select id from approvals where state='pending'")
+        if waits and not s.get("stopped") and parse(self.rt.now) - parse(s.get("retried_at", "2000-01-01T00:00:00Z")) >= timedelta(hours=1):
+            self.rt.check_approvals()
+            s.set("retried_at", self.rt.now)  # a service that was down and an owner who had not answered are asked again each simulated hour, also when no event comes
             self.rt.drain()
 
     def event(self, eid, kind, payload, vtime):

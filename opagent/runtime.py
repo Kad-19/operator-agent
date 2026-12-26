@@ -168,6 +168,18 @@ class Runtime:
         self.store.x("update approvals set external_id=? where id=?", r.get("approval_id"), key)
         return {"waiting_for_owner": key}
 
+    def check_approvals(self):
+        """Reads the state of every request that is still open, for markets where no decision event comes. A default of the queue is not the owner's word."""
+        if not self.world_has("teamchat_get_approval"):
+            return
+        for row in self.store.q("select id, external_id from approvals where state='pending' and external_id is not null"):
+            r = self.tools.call("teamchat_get_approval", approval_id=row["external_id"])
+            r = r.get("approval") if isinstance(r.get("approval"), dict) else r
+            by = " ".join(str(r.get(k) or "") for k in ("decided_by", "by", "approver", "decision_source"))
+            if r.get("status") not in ("approved", "rejected") or (r["status"] == "approved" and re.search(r"default|auto|timeout|queue", by, re.I)):
+                continue
+            self.store.add_event("decision-" + row["external_id"], "approval.decided", {"approval_id": row["external_id"], "approved": r["status"] == "approved", "note": r.get("note") or ""}, self.now)
+
     def decided(self, payload, event):
         """The owner's decision. It runs the exact action that was asked for, through the gate again, once."""
         row = self.store.one("select * from approvals where external_id=? or id=?", payload.get("approval_id"), payload.get("subject"))
@@ -284,6 +296,10 @@ class Runtime:
             self.owner_changed(p, e)
         elif e["kind"] == "approval.decided":
             return self.decided(p, e)
+        elif e["kind"] == "chat.message" and p.get("from_person") not in self.store.get("people", {}):
+            self.store.remember("business", "business", "said:" + e["id"], str(p.get("text") or "")[:700], e["id"], self.now, "runtime")
+            self.check_approvals()
+            return self.trace(e, "runtime", 0, None, None, {}, "the owner's side wrote in the team chat: kept in business memory, open approval requests read again", [])
         elif e["kind"] == "delivery.updated":
             o = self.store.get("orders", {})
             if p.get("order_id") in o:

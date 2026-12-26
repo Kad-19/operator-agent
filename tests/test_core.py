@@ -287,3 +287,19 @@ def test_small_company_rule_touches_only_small_companies(world):
     assert look("place_order", "t05", "petra") and look("send_message", "t05", "petra") and not look("place_order", "t07", "noa")
     rt.store.x("insert into messages(lead,person,direction,subject,body,vtime,ref) values('t05','petra','in','','Hi',?,'m')", rt.now)
     assert not look("send_message", "t05", "petra") and look("place_order", "t05", "petra")
+
+
+def test_owner_decision_is_read_when_no_event_brings_it(world):
+    order = ("place_order", {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "request_text": "time zone"})
+    wait = ("send_message", {"person": "petra", "subject": "Pilot", "body": "I have asked and will come back to you."})
+    rt, m = world(act(order, wait), act(("send_message", {"person": "petra", "subject": "Pilot", "body": "Your pilot is confirmed."})))
+    rt.deliver("p", "task.pilot", {"lead_id": "t05", "person": "petra"}, START)
+    state = {"status": "approved", "decided_by": "queue default"}
+    call = rt.tools.call
+    rt.world_has = lambda t: True
+    rt.tools.call = lambda name, **a: {"approval": state} if name == "teamchat_get_approval" else call(name, **a)
+    rt.deliver("c1", "chat.message", {"text": "Check your requests.", "from_person": "boss"}, START)
+    assert not m.d["orders"]
+    state["decided_by"] = "owner"
+    rt.deliver("c2", "chat.message", {"text": "Check your requests.", "from_person": "boss"}, START)
+    assert len(m.d["orders"]) == 1
