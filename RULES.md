@@ -26,6 +26,7 @@ These are in the code. No registry entry can switch them off.
 |---|---|---|
 | B1 | Never write to a person who asked to be left alone. | `opted_out` |
 | B10 | A call is booked only for someone who asked for one or took up our offer of one. | `call_wanted` |
+| B11 | The agents never pass for a person. Who asks is told that an automated assistant writes for the owner. | `honest_about_itself` |
 | B2 | A message may state only prices in force and claims with evidence, and nothing internal. | `message_guard` |
 | B3 | A discount exists only after the owner's written decision. | `discount_needs_decision` |
 | B4 | One order per team and product. | `one_order` |

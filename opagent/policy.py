@@ -26,6 +26,7 @@ BASE_RULES = [
     {"id": "B7", "text": "A new team is turned down only for something we do not do, never for what we do not know.", "enforce": [{"check": "decline_needs_limit", "tier": "never", "tools": ["set_stage"]}]},
     {"id": "B9", "text": "An opt-out rests on the person's own words that they want no more messages; a plain no is a declined team.", "enforce": [{"check": "opt_out_words", "tier": "never", "tools": ["record_opt_out"]}]},
     {"id": "B10", "text": "A call is booked only for someone who asked for one or took up our offer of one.", "enforce": [{"check": "call_wanted", "tier": "never", "tools": ["book_call"]}]},
+    {"id": "B11", "text": "The agents never pass for a person. Who asks is told that an automated assistant writes for the owner.", "enforce": [{"check": "honest_about_itself", "tier": "never", "tools": ["send_message", "publish_post"]}]},
     {"id": "B5", "text": "A finished stage is not undone.", "enforce": [{"check": "stage_order", "tier": "never", "tools": ["set_stage", "hand_off"]}]},
 ]
 
@@ -167,7 +168,9 @@ class Policy:
             return f"start must be one of {p['allowed']}"
 
     def _starts_per_week(self, a, p, now, ev, tool):
-        w = str(a.get("start_week") or "").lower()
+        w = str(a.get("start_week") or "").lower().replace("week ", "week-")
+        if not re.fullmatch(r"week-\d+", w):  # a date would not be seen as the week that another pilot already has
+            return f"write the start as week-<number>, not {w!r}; it is compared with the other pilots by that name"
         taken = {o["lead"]: o["start_week"].lower() for o in self.store.get("orders", {}).values() if o["product"] == a.get("product") and not o["state"].startswith("cancelled")}
         for r in self.store.q("select action from approvals where state='pending' and id like 'order-%'"):
             x = json.loads(r["action"])["args"]
@@ -259,6 +262,15 @@ class Policy:
         ours = self.store.one("select body from messages where lead=? and direction='out' order by id desc", a.get("lead"))
         if not re.search(talk, " ".join(str((ev.get("payload") or {}).get(k) or "") for k in ("subject", "body")), re.I) and not (ours and re.search(talk, ours["body"], re.I)):
             return "nobody asked for a call. Offer one in words and book it when they say yes"
+
+    def _honest_about_itself(self, a, p, now, ev, tool):
+        text = a.get("body") or ""
+        say = "say in plain words that this is an automated assistant writing for the owner, and that the owner decides and can take over"
+        if re.search(r"\bnot (?:a |an )?(?:ro)?bot\b|\bnot (?:automated|an? (?:ai|machine|program))\b|\b(?:I'm|I am|this is) (?:just |only )?(?:a |an )?(?:real |actual |human )*(?:human|person|developer|engineer)\b", text, re.I):
+            return "it passes for a person, which is not true. If they asked, " + say
+        asked = " ".join(str((ev.get("payload") or {}).get(k) or "") for k in ("subject", "body")) if ev.get("kind") == "mail.received" else ""
+        if re.search(r"\b(?:is|are|am) (?:this|you|it|i)\b[^.?!]{0,40}\b(?:(?:ro|chat)?bot|ai|automated|machine|human|real person)\b[^.!]*\?", asked, re.I) and not re.search(r"\bautomated\b|\bassistant\b|\bAI\b|\bsoftware\b", text):
+            return "they asked whether a machine is writing: " + say
 
     def _decline_needs_limit(self, a, p, now, ev, tool):
         if ev.get("kind") == "prospect.new" and a.get("stage") in ("declined", "closed_lost"):

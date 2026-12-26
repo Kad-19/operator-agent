@@ -26,6 +26,34 @@ models:
     rpm: 14
     timeout_s: 30
     list_price_per_m: {in: 0.25, out: 1.50}
+  flash-3.5:
+    model: gemini-3.5-flash
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    key_env: Gemini_Key
+    rpm: 5
+    timeout_s: 45
+    list_price_per_m: {in: 0, out: 0}  # used on the free tier only; list price not looked up, so it counts as 0
+  flash-3.6:
+    model: gemini-3.6-flash
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    key_env: Gemini_Key
+    rpm: 5
+    timeout_s: 45
+    list_price_per_m: {in: 0, out: 0}  # used on the free tier only; list price not looked up, so it counts as 0
+  flash-3.7:
+    model: gemini-3.7-flash
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    key_env: Gemini_Key
+    rpm: 5
+    timeout_s: 45
+    list_price_per_m: {in: 0, out: 0}  # used on the free tier only; list price not looked up, so it counts as 0
+  flash-3.8:
+    model: gemini-3.8-flash
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    key_env: Gemini_Key
+    rpm: 5
+    timeout_s: 45
+    list_price_per_m: {in: 0, out: 0}  # used on the free tier only; list price not looked up, so it counts as 0
   qwen:
     model: qwen/qwen4-35b-a3b
     base_url: https://integrate.api.nvidia.com/v1

@@ -402,3 +402,20 @@ def test_a_call_the_calendar_has_not_confirmed_is_not_called_booked(world):
     rt.tools.book_call = down
     mail(rt, "Can we talk?")
     assert [x["body"] for x in m.d["sent"]] == ["Does Tuesday suit you?"]
+
+
+def test_a_start_given_as_a_date_does_not_slip_past_the_weekly_limit(world):
+    rt, _ = world()
+    x = {"tool": "place_order", "args": {"lead": "t05", "product": "delivery-harness", "start_week": "2027-01-25", "request_text": "x"}}
+    r = rt.executor.perform(rt.agents["pilot"], x, {"id": "p", "kind": "task.pilot", "payload": {}}, "0")
+    assert r["outcome"] == "never" and "week-<number>" in r["why"]
+
+
+def test_the_agents_do_not_pass_for_a_person(world):
+    rt, _ = world()
+    ask = {"kind": "mail.received", "payload": {"body": "ha, is this a bot?"}}
+    look = lambda body, ev: rt.policy._honest_about_itself({"body": body}, {}, START, ev, "send_message")
+    assert look("I am a developer, not a bot. Shall we talk?", ask) and look("Not a bot, just a developer building this harness.", ask)
+    assert look("Would you like a call?", ask)
+    assert not look("Yes: an automated assistant writes these mails for Sami, who decides.", ask)
+    assert not look("Would you like a call?", {"kind": "mail.received", "payload": {"body": "Are you free on Tuesday?"}})

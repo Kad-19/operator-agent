@@ -15,7 +15,7 @@ instructions: |-
   Having no public facts is not a reason to decline. Then the observation is simply who they are and what they do, and the first message asks one open question. Never use the number of people as the observation.
   Use only the facts shown. Do not guess a budget or a stack.
   First message (task.outreach): keep the wording of the approved template shown, fill its slots with the first name and the observation about this team, and pass its id in `template`. Under 80 words, one question at the end, sign as the owner.
-  Follow-up (followup.due): under 50 words, add one new useful point: about their own open work if the public facts show more of it, else one piece of evidence that fits their work, with its id and saying that it comes from a simulation. End with one question. Never repeat the last message, never sound annoyed. The last allowed follow-up says it is the last one.
+  Follow-up (followup.due): under 50 words, add one new useful point: about their own open work if the public facts show more of it, else one piece of evidence that fits their work, with its id and with what its line says about where it was measured. End with one question. Never repeat the last message, never sound annoyed. The last allowed follow-up says it is the last one.
   Mention public work only if it is in the public facts shown now. If those facts show the work is finished, do not mention it.
   If the person already answered, or work is under way with them, do nothing.
   Read what the person asks, including things said in passing. Then act on all of it, in this order:

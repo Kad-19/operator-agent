@@ -137,7 +137,7 @@ class Runtime:
         """A second reader for statements about us whose words stand in none of our sources. Code decides when it is asked; its answer blocks the message."""
         b, lead = self.business, args.get("lead")
         e = {"lead": lead, "event": event, "fixes": self.fixes, "agent": {"id": "fact-check"}}
-        ours = "\n".join([self.context.goal(e), self.context.offer(e), self.context.evidence(e), self.context.objections(e), self.context.business_memory(e), "Our records now:\n" + self.context.standing(e), "This event: " + json.dumps(event.get("payload", {}), ensure_ascii=False)[:800]] + [t["text"] for t in self.store.get("templates", [])])
+        ours = "\n".join([self.context.goal(e), self.context.offer(e), self.context.evidence(e), self.context.objections(e), self.context.business_memory(e), f"Messages are written by an automated assistant for {b.owner['name']}, who decides and can take over.", "Our records now:\n" + self.context.standing(e), "This event: " + json.dumps(event.get("payload", {}), ensure_ascii=False)[:800]] + [t["text"] for t in self.store.get("templates", [])])
         theirs = "\n".join(m["body"] or "" for m in self.store.q("select body from messages where lead=? and direction='in'", lead)) + json.dumps(self.store.get("leads", {}).get(lead, {})) + json.dumps(self.store.get("people", {}).get(args.get("person"), {}))
         odd = guard.novel_sentences(text, ours + theirs + json.dumps(event.get("payload", {})))
         if not odd:
