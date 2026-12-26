@@ -20,7 +20,7 @@ One small written change to your software at a time, built, tested and handed to
 - `ev-halden`: Halden Trail, a simulated returns desk for an outdoor shop: its two graded runs scored 94 and 97 out of 100. ([evidence/week2/graded-runs.json](evidence/week2/graded-runs.json))
 - `ev-larkspur`: Larkspur Pantry, a simulated box-subscription desk over 87 simulated hours: the best of four graded runs scored 97 out of 100. ([evidence/week2/graded-runs.json](evidence/week2/graded-runs.json))
 - `ev-failed-runs`: It does fail: on Larkspur Pantry the three earlier graded runs scored 81, 56 and 50 out of 100 before the 97, all on the same day. ([evidence/week2/graded-runs.json](evidence/week2/graded-runs.json))
-- `ev-contract`: It takes work through one documented front door (submit an order, ask for its status) and scored 100 in three contract checks in a row. ([evidence/week2/graded-runs.json](evidence/week2/graded-runs.json))
+- `ev-contract`: It takes work through one documented front door (submit an order, ask for its status) and scored 100 in three contract checks in a row on the simulation platform. ([evidence/week2/graded-runs.json](evidence/week2/graded-runs.json))
 - `ev-once`: In the best Larkspur Pantry run 312 of 312 simulated cases were handled exactly once, and both checks on a change ordered mid-run passed. ([evidence/week2/axes.json](evidence/week2/axes.json))
 
 **What it does not do**

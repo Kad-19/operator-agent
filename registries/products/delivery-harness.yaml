@@ -14,7 +14,7 @@ evidence:
   - {id: ev-halden, claim: "Halden Trail, a simulated returns desk for an outdoor shop: its two graded runs scored 94 and 97 out of 100.", file: evidence/week2/graded-runs.json, measured: "2026-12-16"}
   - {id: ev-larkspur, claim: "Larkspur Pantry, a simulated box-subscription desk over 87 simulated hours: the best of four graded runs scored 97 out of 100.", file: evidence/week2/graded-runs.json, measured: "2026-12-19"}
   - {id: ev-failed-runs, claim: "It does fail: on Larkspur Pantry the three earlier graded runs scored 81, 56 and 50 out of 100 before the 97, all on the same day.", file: evidence/week2/graded-runs.json, measured: "2026-12-19"}
-  - {id: ev-contract, claim: "It takes work through one documented front door (submit an order, ask for its status) and scored 100 in three contract checks in a row.", file: evidence/week2/graded-runs.json, measured: "2026-12-16"}
+  - {id: ev-contract, claim: "It takes work through one documented front door (submit an order, ask for its status) and scored 100 in three contract checks in a row on the simulation platform.", file: evidence/week2/graded-runs.json, measured: "2026-12-16"}
   - {id: ev-once, claim: "In the best Larkspur Pantry run 312 of 312 simulated cases were handled exactly once, and both checks on a change ordered mid-run passed.", file: evidence/week2/axes.json, measured: "2026-12-19"}
 limits:
   - {text: "work on mobile apps (iOS, Android)", terms: [iOS, Android, mobile app, mobile apps]}

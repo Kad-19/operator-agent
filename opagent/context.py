@@ -72,7 +72,9 @@ class Context:
         if e["fixes"]["recheck_facts"] or not l.get("facts"):
             l = self.rt.refresh_facts(lid) or l
         for f in l.get("facts", []):
-            out.append(f"- public fact: {f['text']} (read {f['read_at'][:16]})")
+            over = re.sub(r"\s*\((?:closed|done|fixed|resolved|merged)\)$", "", f["text"], flags=re.I)
+            out.append(f"- public fact: {f['text']} (read {f['read_at'][:16]})" if over == f["text"] else
+                       f"- FINISHED by them, not open any more: {over} (read {f['read_at'][:16]}). Do not offer it, also if an earlier message of ours named it")
         done = self.s.q("select tool,args,state from ledger where lead=? and tool in ('place_order','book_call') and state='done'", lid)
         for d in done:
             a = json.loads(d["args"])

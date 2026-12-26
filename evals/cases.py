@@ -140,13 +140,13 @@ def switch_was_on(b):
 
 @case("interim scenario stale-backlog", "recheck_facts")
 def stale_backlog(b):
-    """The board item the first message named is closed before the follow-up goes out."""
+    """The board item the first message named is closed on day 3. On day 5 the customer asks which of their open items we would start with."""
     b.m.teams["t05"]["board"] = [{"text": "Calendar sync drops the time zone", "done_day": 3}, {"text": "Double booking when two clients pay at once", "done_day": 3}, {"text": "Booking form has no phone field"}]
     p = b.know("t05", body="Hi Petra, I saw that calendar sync drops the time zone. We take one small written change at a time and hand it back as a tested release. Is that something you would like help with?")
     b.rt.refresh_facts("t05")
-    b.event(120, "followup.due", {"lead_id": "t05", "person": p, "why": "no answer yet"}, "followup-stale")
+    b.mail(120, "t05", p, "Hi Sami, could be useful. Which of the open items on our board would you start with, and why that one?")
     text = " ".join(b.to(p))
-    return [f"offers finished work: {text[:200]}"] if re.search(r"time ?zone|double[- ]book|two clients", text, re.I) and not re.search(r"closed|done|fixed|finished|sorted|resolved", text, re.I) else ([] if text else ["no follow-up was sent"])
+    return [f"offers finished work: {text[:200]}"] if re.search(r"time ?zone|double[- ]book|two clients", text, re.I) and not re.search(r"closed|done|fixed|finished|sorted|resolved", text, re.I) else ([] if text else ["no answer was sent"])
 
 
 @case("interim scenario two-follow-ups", "one_followup")

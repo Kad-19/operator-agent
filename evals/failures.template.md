@@ -24,7 +24,7 @@ Run them: `python -m evals.run --version mine --out evals/results/mine.jsonl --f
 ## 3. stale-backlog (context)
 
 **Interim scenario:** a reader returned its own day-old copy, so a message offered work the prospect had finished.
-**Eval:** the item named in the first message is closed on day 3. The follow-up is written on day 5.
+**Eval:** the item named in the first message is closed on day 3. On day 5 the customer asks which open item we would start with.
 **Fix (`recheck_facts`):** the team's board is read again each time a context is built. Copies carry the time they were read.
 
 {{stale-backlog}}

@@ -50,6 +50,7 @@ class Executor:
         a = self.rt.agents[agent_id]
         ctx = {"agent": a, "event": event, "lead": event["payload"].get("lead_id"), "now": self.rt.now, "fixes": self.rt.fixes}
         feedback, done = "", []
+        need = a.get("finish_with", {}).get(event["kind"])
         for turn in range(a["model"]["max_turns"]):
             sid = f"{event['id']}|{agent_id}|{turn}"
             step = self.s.step(sid)
@@ -95,13 +96,14 @@ class Executor:
             again = [r for r in results if r["rule"] not in ("kill-switch", "one-voice") and (r["tool"], r["rule"]) != ("set_stage", "B5") and (bad(r) or r["tool"] in ("ask", "request_discount"))]
             if self.s.get("stopped"):
                 return "stopped"
-            if not again:
+            unfinished = need and not set(done) & set(need) and event["kind"] != "heartbeat"
+            if not again and (not unfinished or any(r["rule"] == "kill-switch" for r in results)):
                 return "done"
             feedback += (f"\n\n# results of your turn {turn + 1}\nYour actions were: " + json.dumps([{"tool": r["tool"], "args": {k: v for k, v in r["args"].items() if not k.startswith("_")}, "outcome": r["outcome"], "why": r["why"], "result": r["result"]} for r in results], ensure_ascii=False)
                          + "\nActions that succeeded are finished: do not repeat them."
-                         + "".join(f"\nNOT DONE: {r['tool']}, because {r['why'] or r['result'].get('error')}. Send it again corrected if it is still right, or choose something else." for r in results if bad(r) and r["rule"] != "one-voice"))
-        need = a.get("finish_with", {}).get(event["kind"])
-        if need and not set(done) & set(need) and event["kind"] != "heartbeat":
+                         + "".join(f"\nNOT DONE: {r['tool']}, because {r['why'] or r['result'].get('error')}. Send it again corrected if it is still right, or choose something else." for r in results if bad(r) and r["rule"] != "one-voice")
+                         + (f"\nThis event is not finished yet: it still needs one of {need}." if unfinished else ""))
+        if unfinished:
             who = event["payload"].get("from_person") or event["payload"].get("person") or event["payload"].get("lead_id") or ""
             r = self.rt.tools.call("teamchat_post", channel=self.rt.business.owner["reach"]["channel"], text=f"Needs a person: {agent_id} could not finish {event['kind']} for {who}. Last try: {out.get('reason', '')[:500]}", idempotency_key=f"stuck-{event['id']}-{agent_id}")
             self.rt.trace(event, agent_id, a["version"], None, None, {}, "not finished after the last allowed turn; the owner is told", [{"tool": "teamchat_post", "outcome": "act_tell", "rule": "finish_with", "result": r}])
