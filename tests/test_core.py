@@ -210,6 +210,13 @@ def test_no_message_about_a_call_that_was_not_booked(world):
     assert [x["body"] for x in m.d["sent"]] == ["Which day suits you?"]
 
 
+def test_a_call_nobody_booked_is_not_called_booked(world):
+    msg = lambda b: ("send_message", {"person": "petra", "subject": "Re", "body": b})
+    rt, m = world(act(msg("I have booked our discovery call for Tuesday.")), act(msg("Does Tuesday suit you for a call?")))
+    mail(rt, "Can we talk?")
+    assert [x["body"] for x in m.d["sent"]] == ["Does Tuesday suit you for a call?"]
+
+
 def test_left_alone_and_forgotten_in_one_mail(world):
     rt, _ = world()
     rt.store.remember("prospect", "petra", "budget", "2000", "m0", START, "conversation")
