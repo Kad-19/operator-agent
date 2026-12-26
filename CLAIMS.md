@@ -36,7 +36,7 @@ The grades were read from my own runs on the Sim Hours platform; the file lists 
 - **Exactly once depends on the other side.** If a service accepts a request, loses the answer and also ignores our key, a repeat is possible. We look the action up first, and that needs a service that can be asked.
 - **The second reader that checks claims is a model.** It can miss an invented claim or block a true one. The checks for price, opt-out, kill switch and approval are code.
 - **The models are free-tier and small.** They gave different answers to the same case in repeated tries; the failed tries are listed in `evals/RESULTS.md`.
-- **Design changed after practice.** I fixed problems seen in trial weeks and in Market Week practice runs. The fixes are general rules, not answers to a named prospect, but the evals and the market were written by the same person who fixed them.
+- **Design changed after practice.** I fixed problems seen in trial weeks, in Market Week practice and in the first graded Market Week run (83 of 100). Later graded runs meet the same scripted market again, so they are not a fresh test. Every run is listed in `traces/market-week/grades.json`. The fixes are general rules, not answers to a named prospect, but the evals and the market were written by the same person who fixed them.
 - **Forecasts are weak.** `RESULTS.md` shows forecast next to actual for each week.
 
 ## Note to the owner
