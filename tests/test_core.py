@@ -390,3 +390,15 @@ def test_a_figure_from_our_own_limits_may_be_named_to_say_no(world):
     rt.business.limits = lambda: lim
     check = lambda t: [p for p in guard.check_message(t, [], rt.business)[0] if "99.99%" in p]
     assert check("A 99.99% uptime is not offered.") == [] and check("You get 99.99% uptime.")
+
+
+def test_a_call_the_calendar_has_not_confirmed_is_not_called_booked(world):
+    from opagent.tools import Unavailable
+    msg = lambda b: ("send_message", {"person": "petra", "subject": "Re", "body": b})
+    rt, m = world(act(("book_call", {"lead": "t05", "person": "petra", "slot": "s1"}), msg("I have booked us in.")), act(msg("I have successfully booked our technical overview.")), act(msg("I am arranging the time and will write again.")))
+
+    def down(a, key, now):
+        raise Unavailable("down")
+    rt.tools.book_call = down
+    mail(rt, "Can we talk?")
+    assert [x["body"] for x in m.d["sent"]] == ["I am arranging the time and will write again."]

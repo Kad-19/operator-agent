@@ -235,7 +235,7 @@ class Policy:
         said = lambda words: re.search(rf"\b({words})\b", " ".join(plain), re.I)
         if self.store.one("select key from ledger where state='intent' and tool='place_order' and lead=?", a.get("lead")) and said("placed|confirmed|is set|all set|scheduled (?:to start|for)"):
             return "the order service has not answered yet; say that the order is being processed and that you will confirm"
-        if self.store.one("select key from ledger where state='intent' and tool='book_call' and lead=?", a.get("lead")) and said("(?:have|is|are) booked|confirmed"):
+        if self.store.one("select key from ledger where state='intent' and tool='book_call' and lead=?", a.get("lead")) and said(r"(?:have|has|is|are|been)(?: \w+ly| now| just| already)* (?:booked|scheduled|reserved)|confirmed"):
             return "the calendar has not answered yet; say that you will confirm the time"
         if ev.get("kind") != "approval.decided" and self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%") \
                 and re.search(r"\b(placed|confirmed|is set|all set|have (?:ordered|booked) (?:your|the) pilot|(?:pilot|it) (?:starts|will start))\b", " ".join(plain), re.I):
@@ -244,7 +244,7 @@ class Policy:
             if re.search(r"\b(?:order|pilot)\b", x, re.I) and re.search(r"\b(?:waiting|waits|pending|awaiting)\b", x, re.I) and re.search(r"\bapprov|\bowner\b|\bdecision\b", x, re.I) and not re.search(r"\bdiscount\b", x, re.I) \
                     and not self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%"):
                 return "nothing has been put to the owner for this team, so this is not true yet. place_order first: it asks the owner by itself, then tell the customer"
-            if not re.search(r"\b(?:I|we|have|has|is|are|been)(?:'ve)?\s+(?:now |just |already )*(?:booked|scheduled|placed|reserved)\b", x, re.I) or re.search(r"\b(?:not|once|when|after|if|until|before)\b", x, re.I):
+            if not re.search(r"\b(?:I|we|have|has|is|are|been)(?:'ve)?\s+(?:now |just |already |\w+ly )*(?:booked|scheduled|placed|reserved)\b", x, re.I) or re.search(r"\b(?:not|once|when|after|if|until|before)\b", x, re.I):
                 continue
             kinds = [t for t, words in (("book_call", r"call|meeting|slot|us in"), ("place_order", r"order|pilot")) if re.search(rf"\b(?:{words})\b", x, re.I)]
             on_file = lambda t: any(o["lead"] == a.get("lead") and not o["state"].startswith("cancelled") for o in self.store.get("orders", {}).values()) if t == "place_order" \
