@@ -232,6 +232,18 @@ def test_corrected_discount_request_has_its_own_key(world):
     assert key("spec-review") != key("delivery-harness")
 
 
+def test_small_company_gets_no_quote_before_the_owner_says_yes(world):
+    rt, m = world(act(), act(("send_message", {"person": "petra", "subject": "Pilot", "body": "Your pilot is confirmed."})))
+    rt.deliver("o", "owner.changed", {"new_rule": "No outreach or order for companies under 20 people without my approval.", "enforce": [{"check": "company_size", "tier": "wait", "tools": ["send_message", "place_order"], "params": {"under": 20}}]}, START)
+    e = {"id": "p", "kind": "task.pilot", "payload": {"lead_id": "t05"}}
+    go = lambda t, a: rt.executor.perform(rt.agents["pilot"], {"tool": t, "args": {"lead": "t05", "product": "delivery-harness", **a}}, e, t)
+    assert go("quote", {})["outcome"] == "never"
+    assert go("place_order", {"start_week": "week-4", "request_text": "x"})["outcome"] == "wait"
+    a = next(x for x in m.d["queue"] if x[2] == "approval.decided")
+    rt.deliver(a[4], a[2], a[3], START)
+    assert [r["tool"] for r in rt.store.q("select tool from ledger where state='done' and tool in ('quote','place_order') order by vtime, rowid")] == ["quote", "place_order"]
+
+
 def test_waiting_for_the_owner_is_said_only_after_asking(world):
     rt, m = world({"sentences": []}, {"sentences": []})
     e = {"id": "p", "kind": "task.pilot", "payload": {"lead_id": "t05"}}

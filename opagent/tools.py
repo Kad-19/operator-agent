@@ -139,7 +139,7 @@ class Tools:
         cents = self.rt.business.price(a["product"], a.get("kind", "pilot"))
         d = next((d for d in self.s.get("discounts", []) if d["lead"] == a["lead"] and d["pct"] == int(a.get("discount_pct") or 0)), None)
         return self.call("crm_create_quote", lead_id=a["lead"], product_id=a["product"], price_cents=d["cents"] if d else cents,
-                         discount_pct=d["pct"] if d else 0, approval_id=d["approval_id"] if d else "", idempotency_key=key)
+                         discount_pct=d["pct"] if d else 0, approval_id=d["approval_id"] if d else a.get("_approval_id", ""), idempotency_key=key)
 
     def request_discount(self, a, key, now):
         r = self.call("crm_request_discount", lead_id=a["lead"], product_id=a["product"], discount_pct=int(a["pct"]), reason=a["reason"], idempotency_key=key)

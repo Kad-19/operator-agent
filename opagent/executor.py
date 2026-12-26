@@ -83,7 +83,9 @@ class Executor:
                 late = next((r["tool"] for r in results if r["tool"] in ("book_call", "place_order") and kept(r)), None)
                 failed = next((r["tool"] for r in results if r["tool"] in ("book_call", "place_order", "request_discount") and bad(r)), None)
                 # A message written in the first turn did not know the outcome yet. A later one does, and is judged by its words (rule B8).
-                if x["tool"] == "send_message" and to_pilot:
+                if x["tool"] == "hand_off" and to_pilot:
+                    r = self._res(x["tool"], x["args"], "never", "one-voice", "the pilot agent has this order now, and asks the owner if a rule needs it", None)
+                elif x["tool"] == "send_message" and to_pilot:
                     r = self._res(x["tool"], x["args"], "never", "one-voice", "the pilot agent writes to this customer about the order; no second message", None)
                 elif x["tool"] == "send_message" and failed and turn == 0:
                     r = self._res(x["tool"], x["args"], "never", "facts-first", f"held back: {failed} did not happen, so a message about it would be untrue", None)

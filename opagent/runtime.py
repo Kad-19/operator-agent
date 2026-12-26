@@ -204,8 +204,11 @@ class Runtime:
         origin = {"id": row["event_id"], "kind": "approval.decided", "payload": payload}
         if ok:
             x["args"]["_approval_id"] = payload.get("approval_id") or ""
+            first = []
+            if x["tool"] == "place_order" and "quote" in agent["tools"] and not self.store.one("select key from ledger where tool='quote' and lead=?", x["args"].get("lead")):
+                first = [self.executor.perform(agent, {"tool": "quote", "args": {k: x["args"][k] for k in ("lead", "product", "_approval_id")}}, origin, "approved-quote", approved=True)]
             res = self.executor.perform(agent, x, origin, "approved", approved=True)
-            self.trace(event, row["agent"], agent["version"], None, None, {}, "the owner approved it", [res])
+            self.trace(event, row["agent"], agent["version"], None, None, {}, "the owner approved it", first + [res])
             if x["tool"] == "propose_template":
                 self.store.x("update events set state='new' where state='parked'")
             if x["tool"] == "place_order" and res["outcome"] != "never" and (res["result"] or {}).get("status") != "kept for retry":
@@ -215,7 +218,7 @@ class Runtime:
             if x["tool"] == "propose_template":
                 self.child(event, "task.lead", {"task": f"The owner refused template {x['args']['id']}: {note} Write it again the way they want and propose it for the product {x['args']['product']} under the id {x['args']['id']}-b."})
             if x["tool"] in ("place_order", "request_discount"):
-                self.child(event, "task.conversation", {"lead_id": x["args"].get("lead"), "person": x["args"].get("person"), "task": f"The owner refused {x['tool']}: {note}. Tell the customer plainly that it does not go ahead now, and that the owner has the last word. If nothing else fits what they want, also hand_off with the reason, so that the owner can take it up."})
+                self.child(event, "task.conversation", {"lead_id": x["args"].get("lead"), "person": x["args"].get("person"), "task": f"The owner refused {x['tool']}: {note}. Tell the customer plainly that it does not go ahead now, and that the owner has the last word. Then hand_off with the reason, so that the owner can take it up."})
 
     def child(self, event, kind, payload):
         self.store.add_event(f"{event['id']}>{kind}", kind, payload, self.now, event["id"])

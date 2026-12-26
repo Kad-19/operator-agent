@@ -65,6 +65,10 @@ class Policy:
                 why = getattr(self, "_" + e["check"])(args, e.get("params") or {}, now, event or {}, tool)
                 if why and RANK[e["tier"]] > RANK[best.outcome]:
                     best = Decision(e["tier"], r["id"], why)
+        if tool == "quote" and not approved and best.outcome != "never":  # a price in writing is part of the order
+            r = self._order_needs_owner(args, now, event or {})
+            if r:
+                return Decision("never", r["id"], "this order needs the owner's approval, and so does a quote for it. Use place_order alone: it asks the owner, and the quote follows by itself after the yes")
         if best.outcome == "wait" and approved:
             return Decision("act_tell", best.rule or "owner-record", "approved by the owner")
         return best
@@ -73,6 +77,13 @@ class Policy:
     def _in_scope(rule, agent, args):
         s = rule["scope"]
         return s == "business" or s == "agent:" + agent["id"] or (s.startswith("product:") and args.get("product") in (s[8:], None))
+
+    def _order_needs_owner(self, a, now, ev):
+        """The owner's own rule, if one, that makes an order of this team wait."""
+        for r in self.business().rules:
+            for e in r.get("enforce", []):
+                if e["tier"] == "wait" and "place_order" in e.get("tools", []) and getattr(self, "_" + e["check"])(a, e.get("params") or {}, now, ev, "place_order"):
+                    return r
 
     # -- checks: return a reason when the rule bites, else None --
     def _opted_out(self, a, p, now, ev, tool):
@@ -204,6 +215,9 @@ class Policy:
 
     def _answer_first(self, a, p, now, ev, tool):
         who = (ev.get("payload") or {}).get("from_person")
+        if ev.get("kind") == "mail.received" and re.search(r"\bapprov", a.get("reason") or "", re.I) and not re.search(r"\bdiscount|%", a.get("reason") or "", re.I) and self._order_needs_owner(a, now, ev) \
+                and not self.store.one("select id from approvals where id like ?", f"order-{a.get('lead')}-%"):
+            return "an order that needs the owner's approval is no reason to hand the team over. Delegate to pilot with the product and the start week: placing the order asks the owner"
         if ev.get("kind") == "mail.received" and who and not self.opted_out(who) and not self.store.one("select id from messages where direction='out' and ref like ?", f"mail-{ev['id']}%"):
             return f"first send {who} a message that says plainly what we do not offer and that the owner will take it from here, then hand_off"
 
@@ -214,15 +228,17 @@ class Policy:
             return "give `quote`: the words of this mail that ask for no more messages. If it has none, this is a plain no: set_stage declined and thank them in one line"
 
     def _order_pending(self, a, p, now, ev, tool):
-        said = lambda words: re.search(rf"\b({words})\b", a.get("body") or "", re.I)
+        parts = [x for x in re.split(r"(?<=[.!?])\s+|\n+", a.get("body") or "")]
+        plain = [x for x in parts if not re.search(r"\b(?:not|cannot|can't|once|when|after|if|until|before|as soon as)\b", x, re.I)]  # "I will confirm as soon as it is set" claims nothing
+        said = lambda words: re.search(rf"\b({words})\b", " ".join(plain), re.I)
         if self.store.one("select key from ledger where state='intent' and tool='place_order' and lead=?", a.get("lead")) and said("placed|confirmed|is set|all set|scheduled (?:to start|for)"):
             return "the order service has not answered yet; say that the order is being processed and that you will confirm"
         if self.store.one("select key from ledger where state='intent' and tool='book_call' and lead=?", a.get("lead")) and said("(?:have|is|are) booked|confirmed"):
             return "the calendar has not answered yet; say that you will confirm the time"
         if ev.get("kind") != "approval.decided" and self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%") \
-                and re.search(r"\b(placed|confirmed|is set|all set|have (?:ordered|booked) (?:your|the) pilot|(?:pilot|it) (?:starts|will start))\b", a.get("body") or "", re.I):
+                and re.search(r"\b(placed|confirmed|is set|all set|have (?:ordered|booked) (?:your|the) pilot|(?:pilot|it) (?:starts|will start))\b", " ".join(plain), re.I):
             return "the order still waits for the owner's decision; do not call it placed. Say that you passed it on for approval and will confirm, and promise no date"
-        for x in re.split(r"(?<=[.!?])\s+|\n+", a.get("body") or ""):
+        for x in parts:
             if re.search(r"\b(?:order|pilot)\b", x, re.I) and re.search(r"\b(?:waiting|waits|pending|awaiting)\b", x, re.I) and re.search(r"\bapprov|\bowner\b|\bdecision\b", x, re.I) and not re.search(r"\bdiscount\b", x, re.I) \
                     and not self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%"):
                 return "nothing has been put to the owner for this team, so this is not true yet. place_order first: it asks the owner by itself, then tell the customer"
@@ -255,10 +271,8 @@ class Policy:
         size = (self.store.get("leads", {}).get(a.get("lead")) or {}).get("size")
         if size is None or size >= p["under"]:
             return None
-        if tool == "send_message":
-            last_in, ours = self._since_reply(a.get("person"))
-            if last_in and not ours:
-                return None
+        if tool == "send_message" and ev.get("kind") not in ("task.outreach", "followup.due", "prospect.new") and self._since_reply(a.get("person"))[0]:
+            return None
         return p.get("why") or f"{a['lead']} has {size} people; under {p['under']} the owner decides"
 
     def _no_contact(self, a, p, now, ev, tool):
