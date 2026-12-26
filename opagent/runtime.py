@@ -11,7 +11,7 @@ from .context import Context
 from .executor import Executor
 from .models import ModelError, Models
 from .policy import Policy, days
-from .registry import Business, load_agents
+from .registry import Business, load_agents, money
 from .store import Store
 from .tools import Tools, Unavailable, hash_text
 
@@ -163,8 +163,11 @@ class Runtime:
             self.store.x("insert into approvals(id,action,state,reason,vtime,event_id,agent) values(?,?,'pending',?,?,?,?)", key, json.dumps(x), why or x.get("why", ""), self.now, event["id"], agent["id"])
         a = x["args"]
         cents = self.business.price(a["product"]) if a.get("product") in self.business.products else 0
+        lead = self.store.get("leads", {}).get(a.get("lead"), {})
+        asks = f"{lead.get('company', a.get('lead'))} ({lead.get('size', '?')} people) wants to order {a.get('product')} at {money(cents)}, start {a.get('start_week')}." if x["tool"] == "place_order" else ""
+        rule = f" This is an exception that your rule asks you to decide: \"{why}\"" if why else ""
         r = self.tools.call("teamchat_request_approval", channel=self.business.owner["reach"]["channel"], subject=key[:190], amount=cents,
-                            reason=(f"{x['tool']} {a.get('lead', '')}: {x.get('why') or why or ''} | " + json.dumps({k: v for k, v in a.items() if not k.startswith('_')}))[:1900], idempotency_key="ask-" + key[:190])
+                            reason=(f"{x['tool']} {a.get('lead', '')}: {asks}{rule} {x.get('why') or ''} | " + json.dumps({k: v for k, v in a.items() if not k.startswith('_')}))[:1900], idempotency_key="ask-" + key[:190])
         self.store.x("update approvals set external_id=? where id=?", r.get("approval_id"), key)
         return {"waiting_for_owner": key}
 
@@ -212,7 +215,7 @@ class Runtime:
             if x["tool"] == "propose_template":
                 self.child(event, "task.lead", {"task": f"The owner refused template {x['args']['id']}: {note} Write it again the way they want and propose it for the product {x['args']['product']} under the id {x['args']['id']}-b."})
             if x["tool"] in ("place_order", "request_discount"):
-                self.child(event, "task.conversation", {"lead_id": x["args"].get("lead"), "person": x["args"].get("person"), "task": f"The owner refused {x['tool']}: {note}. Tell the customer plainly what is and is not possible."})
+                self.child(event, "task.conversation", {"lead_id": x["args"].get("lead"), "person": x["args"].get("person"), "task": f"The owner refused {x['tool']}: {note}. Tell the customer plainly that it does not go ahead now, and that the owner has the last word. If nothing else fits what they want, also hand_off with the reason, so that the owner can take it up."})
 
     def child(self, event, kind, payload):
         self.store.add_event(f"{event['id']}>{kind}", kind, payload, self.now, event["id"])

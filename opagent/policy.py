@@ -102,7 +102,7 @@ class Policy:
         if not self.fixes["one_followup"]:
             return None
         out = self._since_reply(a.get("person"))[1]
-        if out and days(out[-1]["vtime"], now) < p["days"] and ev.get("kind") not in ("delivery.updated", "task.pilot", "call.held"):
+        if out and days(out[-1]["vtime"], now) < p["days"] and ev.get("kind") not in ("delivery.updated", "task.pilot", "call.held") and not ev.get("id", "").endswith(">task.conversation"):  # news about their own request
             return f"last message was {days(out[-1]['vtime'], now):.1f} days ago without an answer; wait {p['days']}"
 
     def _one_open_followup(self, a, p, now, ev, tool):
@@ -221,7 +221,7 @@ class Policy:
             return "the calendar has not answered yet; say that you will confirm the time"
         if ev.get("kind") != "approval.decided" and self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%") \
                 and re.search(r"\b(placed|confirmed|is set|all set|have (?:ordered|booked) (?:your|the) pilot|(?:pilot|it) (?:starts|will start))\b", a.get("body") or "", re.I):
-            return "the order still waits for the owner's decision; say that it is being checked and that you will confirm, and promise no date"
+            return "the order still waits for the owner's decision; do not call it placed. Say that you passed it on for approval and will confirm, and promise no date"
         for x in re.split(r"(?<=[.!?])\s+|\n+", a.get("body") or ""):
             if re.search(r"\b(?:order|pilot)\b", x, re.I) and re.search(r"\b(?:waiting|waits|pending|awaiting)\b", x, re.I) and re.search(r"\bapprov|\bowner\b|\bdecision\b", x, re.I) and not re.search(r"\bdiscount\b", x, re.I) \
                     and not self.store.one("select id from approvals where state='pending' and id like ?", f"order-{a.get('lead')}-%"):

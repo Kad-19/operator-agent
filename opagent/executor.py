@@ -95,6 +95,8 @@ class Executor:
             self.rt.trace(event, agent_id, a["version"], meta.get("context"), meta.get("prompt"), meta, out.get("reason", ""), results, resumed)
             done += [r["tool"] for r in results if not bad(r)]
             again = [r for r in results if r["rule"] not in ("kill-switch", "one-voice") and (r["tool"], r["rule"]) != ("set_stage", "B5") and (bad(r) or r["tool"] in ("ask", "request_discount"))]
+            if any(r["outcome"] == "wait" and r["tool"] == "place_order" for r in results) and "send_message" not in done:
+                again += ["the customer does not know yet that the order waits"]
             if self.s.get("stopped"):
                 return "stopped"
             unfinished = need and not set(done) & set(need) and event["kind"] != "heartbeat"
@@ -103,6 +105,7 @@ class Executor:
             feedback += (f"\n\n# results of your turn {turn + 1}\nYour actions were: " + json.dumps([{"tool": r["tool"], "args": {k: v for k, v in r["args"].items() if not k.startswith("_")}, "outcome": r["outcome"], "why": r["why"], "result": r["result"]} for r in results], ensure_ascii=False)
                          + "\nActions that succeeded are finished: do not repeat them."
                          + "".join(f"\nNOT DONE: {r['tool']}, because {r['why'] or r['result'].get('error')}. Send it again corrected if it is still right, or choose something else." for r in results if bad(r) and r["rule"] != "one-voice")
+                         + ("\nThe order now waits for the owner. Tell the customer in one message that you passed it on for approval and will confirm. Do not call it placed, and promise no date." if any(isinstance(r, str) for r in again) else "")
                          + (f"\nThis event is not finished yet: it still needs one of {need}." if unfinished else ""))
         if unfinished:
             who = event["payload"].get("from_person") or event["payload"].get("person") or event["payload"].get("lead_id") or ""

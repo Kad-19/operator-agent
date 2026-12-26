@@ -118,7 +118,7 @@ def test_crash_after_the_send_does_not_send_twice(world):
 
 def test_order_waits_for_the_owner_and_is_placed_once(world):
     order = ("place_order", {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "request_text": "time zone"})
-    rt, m = world(act(order), act(("send_message", {"person": "petra", "subject": "Re", "body": "Your pilot is confirmed."})))
+    rt, m = world(act(order), act(("send_message", {"person": "petra", "subject": "Re", "body": "Your pilot needs a yes here first."})), act(("send_message", {"person": "petra", "subject": "Re", "body": "Your pilot is confirmed."})))
     rt.deliver("p", "task.pilot", {"lead_id": "t05", "person": "petra"}, START)
     assert not m.d["orders"]
     e = next(x for x in m.d["queue"] if x[2] == "approval.decided")
@@ -173,14 +173,14 @@ def test_waiting_order_is_not_called_placed(world):
 
 def test_decision_is_finished_after_a_crash_in_the_middle(world):
     order = ("place_order", {"lead": "t05", "product": "delivery-harness", "start_week": "week-3", "request_text": "time zone"})
-    rt, m = world(act(order), act(("send_message", {"person": "petra", "subject": "Re", "body": "Your pilot is confirmed."})))
+    rt, m = world(act(order), act(("send_message", {"person": "petra", "subject": "Re", "body": "Your pilot needs a yes here first."})), act(("send_message", {"person": "petra", "subject": "Re", "body": "Your pilot is confirmed."})))
     rt.deliver("p", "task.pilot", {"lead_id": "t05", "person": "petra"}, START)
     e = next(x for x in m.d["queue"] if x[2] == "approval.decided")
     rt.store.set("crash_plan", [{"tool": "place_order", "point": "after_call", "n": 1, "raise": True}])
     with pytest.raises(KeyboardInterrupt):
         rt.deliver(e[4], e[2], e[3], START)
     rt.drain()
-    assert len(m.d["orders"]) == 1 and len(m.d["sent"]) == 1
+    assert len(m.d["orders"]) == 1 and len(m.d["sent"]) == 2
 
 
 def test_invented_claim_is_sent_to_the_second_reader():
