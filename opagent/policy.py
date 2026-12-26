@@ -22,9 +22,10 @@ BASE_RULES = [
     {"id": "B3", "text": "A discount exists only after the owner's written decision.", "enforce": [{"check": "discount_needs_decision", "tier": "never", "tools": ["quote", "place_order"]}]},
     {"id": "B4", "text": "One order per team and product.", "enforce": [{"check": "one_order", "tier": "never", "tools": ["place_order"]}]},
     {"id": "B6", "text": "A person who wrote to us gets a plain answer before their team is handed to the owner.", "enforce": [{"check": "answer_first", "tier": "never", "tools": ["hand_off"]}]},
-    {"id": "B8", "text": "An order that waits for the owner is not called placed or confirmed.", "enforce": [{"check": "order_pending", "tier": "never", "tools": ["send_message"]}]},
+    {"id": "B8", "text": "A call or an order is called booked, placed, or waiting for the owner only when that is on file.", "enforce": [{"check": "order_pending", "tier": "never", "tools": ["send_message"]}]},
     {"id": "B7", "text": "A new team is turned down only for something we do not do, never for what we do not know.", "enforce": [{"check": "decline_needs_limit", "tier": "never", "tools": ["set_stage"]}]},
     {"id": "B9", "text": "An opt-out rests on the person's own words that they want no more messages; a plain no is a declined team.", "enforce": [{"check": "opt_out_words", "tier": "never", "tools": ["record_opt_out"]}]},
+    {"id": "B10", "text": "A call is booked only for someone who asked for one or took up our offer of one.", "enforce": [{"check": "call_wanted", "tier": "never", "tools": ["book_call"]}]},
     {"id": "B5", "text": "A finished stage is not undone.", "enforce": [{"check": "stage_order", "tier": "never", "tools": ["set_stage", "hand_off"]}]},
 ]
 
@@ -247,6 +248,14 @@ class Policy:
             kinds = [t for t, words in (("book_call", r"call|meeting|slot|us in"), ("place_order", r"order|pilot")) if re.search(rf"\b(?:{words})\b", x, re.I)]
             if kinds and not any(self.store.one("select key from ledger where tool=? and lead=? and state='done'", t, a.get("lead")) for t in kinds):
                 return f"nothing is on file for {a.get('lead')} that makes this true: {x.strip()[:120]!r}. Do it first with {' or '.join(kinds)} in the same answer, or do not say it"
+
+    def _call_wanted(self, a, p, now, ev, tool):
+        if ev.get("kind") != "mail.received":
+            return None
+        talk = r"\b(?:calls?|slots?|meet(?:ing)?|chat|talk|speak|calendar|demo|schedule|minutes|video|zoom|(?:mon|tues|wednes|thurs|fri)day)\b"
+        ours = self.store.one("select body from messages where lead=? and direction='out' order by id desc", a.get("lead"))
+        if not re.search(talk, " ".join(str((ev.get("payload") or {}).get(k) or "") for k in ("subject", "body")), re.I) and not (ours and re.search(talk, ours["body"], re.I)):
+            return "nobody asked for a call. Offer one in words and book it when they say yes"
 
     def _decline_needs_limit(self, a, p, now, ev, tool):
         if ev.get("kind") == "prospect.new" and a.get("stage") in ("declined", "closed_lost"):

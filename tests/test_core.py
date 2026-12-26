@@ -244,6 +244,15 @@ def test_small_company_gets_no_quote_before_the_owner_says_yes(world):
     assert [r["tool"] for r in rt.store.q("select tool from ledger where state='done' and tool in ('quote','place_order') order by vtime, rowid")] == ["quote", "place_order"]
 
 
+def test_call_is_booked_only_when_wanted(world):
+    book = ("book_call", {"lead": "t05", "person": "petra", "slot": "2027-01-05T10:00"})
+    rt, m = world(act(book, ("do_nothing", {"why": "booked"})), act(("send_message", {"person": "petra", "subject": "Re", "body": "Shall we have a call?"})), act(book, ("send_message", {"person": "petra", "subject": "Re", "body": "See you on Tuesday."})))
+    mail(rt, "Interested in a pilot.")
+    assert not m.d["bookings"]
+    mail(rt, "Yes, please.", "m2")
+    assert m.d["bookings"]
+
+
 def test_waiting_for_the_owner_is_said_only_after_asking(world):
     rt, m = world({"sentences": []}, {"sentences": []})
     e = {"id": "p", "kind": "task.pilot", "payload": {"lead_id": "t05"}}
